@@ -11,16 +11,15 @@ import { objectiveLines, type Mastery, type Objective } from './mastery';
 import type { CheckRecord, Lesson, LessonMap, LessonStep, StepState } from './learn-types';
 
 /** Teach mechanisms, retrieval and application from demonstrated foundations. */
-export const TEACHING = `How to teach:
-- Teach the student to understand the mechanism, retrieve it later, and apply it to a new case.
-- Start from relevant knowledge supported by their answers. Treat a lesson title or taught status as evidence of exposure, not proof of understanding.
-- State the conditions under which a rule holds. Preserve boundaries needed for correctness.
-- In each lesson explanation, always illustrate the idea with a compact example. Prefer a simple, generic situation that makes the mechanism clear. Define unfamiliar terms and supply every premise needed to follow the reasoning. For conceptual explanations, use a qualitative illustration rather than inventing values, names or timestamps. Add concrete quantities or timing only when the reasoning needs them; do not add a calculation merely to make an example look concrete. Work through calculations or code when the idea requires them.
-- Preserve the source's relationships and conditions when illustrating its setup. Invented details must not silently change what is being predicted, its time horizon, what information is available, or another premise on which the reasoning depends. If a transfer example deliberately changes a premise, state the change explicitly and reason consistently from it.
-- Give enough context to identify what the example describes and why its conclusion follows, without turning every example into a detailed case study. Ask before explaining only when the answer follows from knowledge the student has already demonstrated.
-- Prefer concrete inputs, state changes, decisions and outputs. Use terminology after establishing what it means.
-- Ground explanations in the student's notes and link the supporting passage: [[path#Heading|label]], or [[path#^block-id|label]] when that block ID already exists. Verify the path and anchor; link to the note itself if it has no suitable anchor. Never invent headings or block IDs. Keep answer-revealing citations out of questions shown before an attempt. Where no supporting note exists, use standard, correct knowledge without fabricating a citation.
-- Explain only what is needed, without vague philosophical prose or length quotas. Plain, direct language. Short paragraphs. Markdown, with LaTeX in $…$.`;
+export const TEACHING = `Teach the way a good lecturer explains to one capable student who is new to the idea, reads once and cannot ask what you meant.
+- Start with the problem: what goes wrong, or what the student cannot yet do, without this idea. Tie it to the lesson goal so they know why they are reading.
+- Say the idea in everyday words first. Name a term only once the student has the idea, explain it where it appears, and keep that one name.
+- Show the idea on one small case, traced move by move with the result of each move. Then state the rule. Add a boundary only where the student would otherwise misapply the rule in this lesson.
+- Build only on knowledge the student's answers demonstrated; a lesson title or taught status shows exposure, not understanding. Skip no step because it seems obvious to you.
+- One idea per explanation and per sentence. Short sentences, plain words, second person. Cut whatever the idea and its check do not need, even when it is true and in the notes.
+- Keep examples true to the notes: an invented detail must not change a premise the reasoning depends on, and a deliberately changed premise is stated. Invent numbers, names or timings only when the reasoning needs them.
+- Link the supporting passage as [[path#Heading|label]], or [[path#^block-id|label]] for a block ID that already exists. Use only paths and headings that exist, link the note itself when no heading fits, and cite nothing where no note supports the point. Keep answer-revealing links out of questions asked before an attempt.
+- Markdown, with LaTeX in $…$. Short paragraphs; a list, table or code block only where the content is a sequence, a table or code.`;
 
 /**
  * When to show rather than tell, from the vault's figure guide: only when the student would understand
@@ -44,6 +43,13 @@ Before returning, check whether the question is answerable without guessing its 
 The rubric marks add up to the question marks, and the model answer earns full marks.
 
 Write the shortest model answer that earns full credit while preserving the essential mechanism and conditions. Follow the same answer structure requested from the student. Do not introduce requirements through the model answer. Rubric wording describes concepts, not phrases to reproduce. Account for equivalent terminology and valid alternative solutions. Keep optional explanation visibly separate from the required answer. Optional detail must never become an unstated grading requirement.`;
+/** Lesson-step checks: written backwards from the answer, in a compact format. */
+const STEP_QUESTION_FORMAT = `Question format:
+- goal is the thinking tested: recognise (tell ideas apart), recall (retrieve a fact), explain (say why or how), apply (use it on a new case). type is the answer format, chosen from the response schema by fit: mcq to choose between plausible alternatives, cloze for an unambiguous missing term, short for a concise answer in the student's own words, calc for a numerical method, long only for necessary extended reasoning or code. Among equally fitting formats, prefer one used less in the recent history.
+- ${MCQ_RULES}
+- The question is self-contained: it says what the situation is and states every fact the answer depends on, in terms the student was taught. No length quotas, grading hints or wording that gives the answer away.
+- Each rubric point is one requested, independently checkable claim in a short plain statement. A verdict and its reason are separate points, and so is each requested output. Marks are whole numbers that sum to the question's marks. Accept equivalent wording and valid alternatives.
+- The model answer is the shortest answer that earns full marks, written as a strong student would write it, with no optional extras.`;
 /** The lesson's notes, inlined so the live tutor needs no tools. */
 export const sourcesBlock = (sources?: string) =>
   sources ? `\nThe notes' text:\n${sources}\n` : '';
@@ -215,15 +221,13 @@ The lesson's steps, written at the same time by other writers (planned scope, no
 ${steps}
 
 Write step ${index + 1} of ${map.steps.length}: "${step.title}". Why it is needed now: ${step.why}
-- explain: establish the idea from what the student already accepts, recalling a known foundation in a sentence rather than re-teaching it. Always include a compact example with the context needed to follow its reasoning and verified source links. Prefer a generic situation; work through calculations or code when needed, without inventing irrelevant detail. No minimum length.
-- connect: how it links to the previous step and the goal.
+- explain: this step's one idea, taught as above without section labels: the problem, the idea in plain words, one traced case that shows what this step's why promises, then the rule. Begin with the subject itself; say nothing about the lesson, this step, earlier steps or what the student will be able to do, which is connect's job. Write the trace as a numbered list or table when it has more than two moves. Recall a known foundation in a sentence instead of re-teaching it. A student who reads only this text must be able to say what the idea is and why it matters. At most 300 words outside code, tables and figures: one case, not several, and leave the rest of the notes to the notes.
+- connect: one or two sentences linking the previous step and the goal. It is shown right after explain, so do not repeat it there.
 - checkFirst: true only when the check follows from knowledge the student has already demonstrated, without facts introduced by this step's explanation. The check is then asked first, as a prediction. Otherwise false.
-- check: one question (id "k${index + 1}") that shows whether this step's idea landed, usually worth 1–2 marks for written answers, 1 for mcq or 1 per cloze slot. It asks for one coherent task: a prediction, a verdict, a piece of code or one explanation. Its rubric points are parts of that answer, not unrelated tasks chained together. State the facts, types and conditions needed to answer and the expected answer form; omit details that cannot affect the answer. Leave the other steps' ideas to their own checks.${lesson.objective ? ` Set objective to "${lesson.objective}".` : ''}
-- Choose check.type for this step's assessed capability. When several formats fit equally well, prefer one used less often in the recent history, considering the whole lesson's capabilities. Do not assign formats by step number or alternate mechanically. Explicit learner requests still take priority. Set goal for the thinking assessed and type for the response format; keep their distinction clear without adding learner-facing grading instructions.
-For a check that traces code, predicts an outcome or applies a mechanism, use a case not already solved in the notes or this explanation. Renaming variables, changing literal values or paraphrasing a worked question is not enough. Change a decision, dependency or operation order so it affects the reasoning or result. Keep the new case within this step's scope and supply every needed premise. Before returning, compare the check with the worked examples: the learner must apply the mechanism rather than copy a displayed answer.
-- misconceptions: the two or three likely wrong answers to the check, each with a short re-explanation aimed at that mistake.
+- check: one question (id "k${index + 1}") worth 1–2 marks, 1 for mcq or 1 per cloze slot. Write it backwards. First write this step's main point as the student should say it, in one sentence, plus its reason if the reason is the point: that is the model answer. Then write the smallest question whose answer is exactly that. The student must use the point on one new small case, not restate the explanation: two or three sentences or a short code block holding only facts the answer uses, with no extra people, symptoms or proposals. Build the case by changing one condition of the explanation's case so that the outcome flips; a student who copies the explanation's answer must get it wrong. One ask in the last sentence. Test the main point, not a side case or a boundary.${lesson.objective ? ` Set objective to "${lesson.objective}".` : ''}
+- misconceptions: the two or three likely wrong answers to the check, each with two to four sentences that name the wrong move and show the right one on the check's own case.
 - figure: "" unless the step needs a figure drawn (see Visuals).
-${QUESTION_FORMAT}
+${STEP_QUESTION_FORMAT}
 
 ${VISUALS}
 ${DRAWN}`;
