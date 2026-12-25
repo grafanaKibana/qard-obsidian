@@ -159,4 +159,19 @@ it('sets a target date and projects progress from the recent pace', async () => 
   expect(projection.textContent).toContain('3 daysuntil');
   expect(projection.textContent).toContain('On track');
   expect(projection.textContent).toContain('2 days early');
+  const plot = projection.querySelector('.qard-projection-plot') as HTMLElement;
+  plot.getBoundingClientRect = () => ({ left: 0, width: 400 }) as DOMRect;
+  const hover = (type: string, clientX = 0) =>
+    act(async () => {
+      plot.dispatchEvent(new MouseEvent(type, { clientX, bubbles: true }));
+    });
+  const tip = () => projection.querySelector('.qard-projection-tip')?.textContent;
+  // Four days share the width: today, then three projected ones.
+  await hover('mousemove', 90);
+  expect(tip()).toMatch(/^50%/);
+  expect(tip()).not.toContain('projected');
+  await hover('mousemove', 210);
+  expect(tip()).toMatch(/^100%.*projected$/);
+  await hover('mouseleave');
+  expect(tip()).toBeUndefined();
 });
