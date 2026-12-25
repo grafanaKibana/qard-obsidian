@@ -2,9 +2,11 @@
 import { act } from 'preact/test-utils';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { ExamPlanner } from '../src/components/ExamPlanner';
+import { PreparationView } from '../src/components/preparation/PreparationView';
 import { PreparationRound } from '../src/components/preparation/PreparationRound';
 import { CardIndex } from '../src/cards/card-index';
+import { localDay } from '../src/exams/exam-plan';
+import { addDays } from '../src/preparation/projection';
 import { ReviewStore } from '../src/review/review-store';
 import type { QardServices } from '../src/views/services';
 
@@ -52,16 +54,15 @@ const include = (deck: string) =>
 async function create() {
   await act(async () =>
     root.render(
-      <ExamPlanner
+      <PreparationView
         services={services}
-        start={vi.fn()}
         practise={practise}
         resume={resume}
-        back={vi.fn()}
+        decks={vi.fn()}
+        plans={vi.fn()}
       />,
     ),
   );
-  await click('Preparation');
   await click('New preparation');
   await click('Save preparation');
   expect(host.textContent).toContain('Enter a preparation name.');
@@ -136,4 +137,26 @@ it('offers the same group until it reaches the target, then the next one', async
   expect(host.textContent).toContain('Cells reached its target. Plants is next.');
   await click('Start Plants');
   expect(practise).toHaveBeenLastCalledWith(saved, saved.groups[1]!.id);
+});
+
+it('sets a target date and projects progress from the recent pace', async () => {
+  const saved = await create();
+  expect(host.textContent).toContain('Rate some cards to see your projected progress.');
+  await click('Edit');
+  await field('input[type="date"]', '2020-01-01');
+  await click('Save preparation');
+  expect(host.textContent).toContain('Choose a target date today or later');
+  const date = addDays(localDay(), 3);
+  await field('input[type="date"]', date);
+  await click('Save preparation');
+  expect(services.reviews.getSnapshot().preparations[0]).toMatchObject({ id: saved.id, date });
+  await act(async () => {
+    await services.reviews.review('a', 3);
+  });
+  // One of two groups on the first day: the other one finishes tomorrow.
+  const projection = host.querySelector('.qard-projection')!;
+  expect(projection.textContent).toContain('50%of the way to the target');
+  expect(projection.textContent).toContain('3 daysuntil');
+  expect(projection.textContent).toContain('On track');
+  expect(projection.textContent).toContain('2 days early');
 });

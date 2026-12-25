@@ -394,8 +394,6 @@ export class ReviewStore {
         restored.load({
           ...progress,
           study: progress.study ?? data.study,
-          // Backups made before preparations existed say nothing about them.
-          preparations: progress.preparations ?? data.preparations,
           settings: data.settings,
         });
         const parsed = restored.getSnapshot();
@@ -408,7 +406,10 @@ export class ReviewStore {
           links: parsed.links,
           sessions: parsed.sessions,
           exams: parsed.exams,
-          preparations: parsed.preparations,
+          // Just past any deletion made until now, so a synced tombstone does not remove them again.
+          preparations: progress.preparations
+            ? parsed.preparations.map((p) => ({ ...p, updatedAt: Date.now() + 1 }))
+            : data.preparations,
         };
       },
       () => {
@@ -1058,7 +1059,7 @@ export class ReviewStore {
         new Error('Choose a name, a target from 1 to 100, and study material for every group.'),
       );
     }
-    const saved = readPreparations([preparation])[0]!;
+    const saved = readPreparations([{ ...preparation, updatedAt: Date.now() }])[0]!;
     return this.change((data) => ({
       ...data,
       preparations: data.preparations.some((p) => p.id === saved.id)
@@ -1082,7 +1083,9 @@ export class ReviewStore {
       exams: data.exams.map(apply),
       preparations: data.preparations.map((p) => {
         const groups = p.groups.map(apply);
-        return groups.every((group, i) => group === p.groups[i]) ? p : { ...p, groups };
+        return groups.every((group, i) => group === p.groups[i])
+          ? p
+          : { ...p, groups, updatedAt: Date.now() };
       }),
     };
   }

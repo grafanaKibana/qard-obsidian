@@ -1,4 +1,5 @@
 import type { QardCard } from '../cards/card-types';
+import { validDay } from '../exams/exam-plan';
 import { selectCards, type Selection } from '../review/session';
 import { stableId } from '../review/saved-session';
 import { isBuried, type Rating, type ReviewState } from '../review/scheduler';
@@ -16,6 +17,10 @@ export interface Preparation {
   target: number;
   groups: PreparationGroup[];
   createdAt: number;
+  /** Optional local day to finish by; it sets no quota and only drives the projection. */
+  date?: string;
+  /** When the preparation last changed, so sync can tell an edit from a stale copy. */
+  updatedAt?: number;
 }
 /** What a card's latest rating adds to its group's level; an unrated card adds nothing. */
 export const RATING_POINTS: Record<Rating, number> = { 1: 0, 2: 50, 3: 80, 4: 100 };
@@ -38,6 +43,8 @@ export function validPreparation(p: Preparation): boolean {
     p.target >= 1 &&
     p.target <= 100 &&
     Number.isFinite(p.createdAt) &&
+    (p.date === undefined || validDay(p.date)) &&
+    (p.updatedAt === undefined || Number.isFinite(p.updatedAt)) &&
     Array.isArray(p.groups) &&
     p.groups.length > 0 &&
     new Set(p.groups.map((group) => group?.id)).size === p.groups.length &&
@@ -75,8 +82,25 @@ export function readPreparations(raw: unknown): Preparation[] {
         },
       })),
       createdAt: p.createdAt,
+      ...(p.date ? { date: p.date } : {}),
+      ...(p.updatedAt === undefined ? {} : { updatedAt: p.updatedAt }),
     }));
 }
+
+/** The group's cards that count towards its level. */
+export const groupCards = (
+  group: PreparationGroup,
+  cards: QardCard[],
+  states: Record<string, ReviewState>,
+  now = Date.now(),
+) =>
+  selectCards(cards, states, {
+    selection: group.selection,
+    mode: 'all',
+    order: 'note',
+    now,
+    includePaused: true,
+  }).filter((card) => !states[card.id]?.paused);
 
 export function groupProgress(
   preparation: Pick<Preparation, 'target' | 'createdAt'>,
@@ -85,13 +109,7 @@ export function groupProgress(
   states: Record<string, ReviewState>,
   now = Date.now(),
 ) {
-  const selected = selectCards(cards, states, {
-    selection: group.selection,
-    mode: 'all',
-    order: 'note',
-    now,
-    includePaused: true,
-  }).filter((card) => !states[card.id]?.paused);
+  const selected = groupCards(group, cards, states, now);
   /** Ratings from before the preparation, or from before the answer changed, do not count. */
   const rating = (card: QardCard): Rating | undefined => {
     const state = states[card.id];
@@ -107,12 +125,12 @@ export function groupProgress(
   };
   const total = selected.reduce((sum, card) => sum + points(card), 0);
   const weak = selected.filter((card) => points(card) < preparation.target);
-  const available = selected.filter((card) => !isBuried(states[card.id], now));
   const reviewedAt = (card: QardCard) => states[card.id]?.lastReviewed ?? 0;
+  const oldestFirst = (list: QardCard[]) => list.sort((a, b) => reviewedAt(a) - reviewedAt(b));
   const open = weak.filter((card) => !isBuried(states[card.id], now));
   const queue = [
     // Finish the cards already started, least recently seen first, before adding new ones.
-    ...open.filter(rating).sort((a, b) => reviewedAt(a) - reviewedAt(b)),
+    ...oldestFirst(open.filter(rating)),
     ...open.filter((card) => !rating(card)),
   ];
   return {
@@ -123,8 +141,10 @@ export function groupProgress(
     reached: selected.length > 0 && total >= preparation.target * selected.length,
     unrated: selected.filter((card) => !rating(card)).length,
     repeat: weak.filter(rating).length,
-    /** Cards for the next round; a group with nothing left to repeat offers all its cards again. */
-    queue: queue.length || weak.length ? queue : available,
+    /** Cards for the next round; a group with nothing left to repeat goes through all its cards again. */
+    queue: weak.length
+      ? queue
+      : oldestFirst(selected.filter((card) => !isBuried(states[card.id], now))),
     /** Related cards that cannot return before tomorrow. */
     waiting: weak.length - open.length,
   };

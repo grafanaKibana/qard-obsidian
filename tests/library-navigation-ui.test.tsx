@@ -73,13 +73,14 @@ async function click(label: string) {
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 }
-it('navigates all four workspaces with the keyboard, preserves focus and keeps saved plans intact', async () => {
+it('navigates every workspace with the keyboard, preserves focus and keeps saved plans intact', async () => {
   expect(selected().textContent).toBe('Decks');
   expect([...host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).toEqual([
     'Decks',
     'Tests',
     'Learn',
     'Plans',
+    'Preparation',
   ]);
   expect(host.querySelector('.qard-topbar-actions')?.textContent).not.toContain('Exam plans');
   await key('ArrowRight');
@@ -89,7 +90,7 @@ it('navigates all four workspaces with the keyboard, preserves focus and keeps s
   await key('ArrowRight');
   expect(selected().textContent).toBe('Learn');
   expect(host.textContent).toContain('No courses yet.');
-  await key('End');
+  await key('ArrowRight');
   expect(selected().textContent).toBe('Plans');
   expect(host.textContent).toContain('Networks final');
   expect(document.activeElement).toBe(selected());
@@ -98,10 +99,13 @@ it('navigates all four workspaces with the keyboard, preserves focus and keeps s
   await click('Cancel');
   expect(selected().textContent).toBe('Plans');
   expect(host.textContent).toContain('Networks final');
+  await key('End');
+  expect(selected().textContent).toBe('Preparation');
+  expect(host.textContent).toContain('No preparations');
   await key('ArrowRight');
   expect(selected().textContent).toBe('Decks');
   await key('ArrowLeft');
-  expect(selected().textContent).toBe('Plans');
+  expect(selected().textContent).toBe('Preparation');
   await key('Home');
   expect(selected().textContent).toBe('Decks');
   expect(services.reviews.getSnapshot().exams).toHaveLength(1);
@@ -149,6 +153,7 @@ it('hides AI workspaces and buttons while AI features are off, and brings them b
   expect([...host.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent)).toEqual([
     'Decks',
     'Plans',
+    'Preparation',
   ]);
   const buttons = () => [...host.querySelectorAll('button')].map((b) => b.textContent);
   expect(buttons()).not.toContain('Practice test');
@@ -163,6 +168,7 @@ it('hides AI workspaces and buttons while AI features are off, and brings them b
     'Tests',
     'Learn',
     'Plans',
+    'Preparation',
   ]);
 });
 

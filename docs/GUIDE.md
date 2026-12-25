@@ -299,6 +299,7 @@ Any command can be bound to a hotkey in **Settings → Hotkeys**. Qard sets none
 - Qard: Open study workspace
 - Qard: Open decks
 - Qard: Open exam plans
+- Qard: Open preparation
 - Qard: Open today
 - Qard: Review source updates
 - Qard: Show study statistics
@@ -631,10 +632,12 @@ Switch to **Calendar** within Plans to see exams and planned revision in a Monda
 
 ## Preparation
 
-Use a preparation to work through material group by group, repeating each group until you know it well enough. Open **Plans**, choose **Preparation**, then **New preparation**. Set a target level, then add groups in the order you want to study them. A group can hold whole decks or individual topics, and new cards in them join automatically.
+Use a preparation to work through material group by group, repeating each group until you know it well enough. Open the **Preparation** tab, then choose **New preparation**. Set a target level and, if you have a deadline, a target date, then add groups in the order you want to study them. A group can hold whole decks or individual topics, and new cards in them join automatically.
 
 Each card adds to its group according to your latest rating: Again 0%, Hard 50%, Good 80%, Easy 100%. A card you have not rated since creating the preparation adds nothing, nor does one whose source answer changed. The group's level is the average of its cards, so better ratings raise it faster and a forgotten card lowers it. Paused cards are left out. With the default target of 80%, a group is finished when its cards average Good.
 
-**Practise** starts a round with the group's cards that are still below the target: those already rated first, then new ones. Rounds use the review batch size and ignore the daily new-card limit. Under FSRS, cards rated Again return within the round. When a round ends, Qard shows the group's level and offers another round, or the next group once the target is reached. There are no dates or daily quotas, and you can practise any group at any time, including a finished one. The mark on each bar shows the target.
+**Practise** starts a round with the group's cards that are still below the target: those already rated first, then new ones. Rounds use the review batch size and ignore the daily new-card limit. Under FSRS, cards rated Again return within the round. When a round ends, Qard shows the group's level and offers another round, or the next group once the target is reached. There is no daily quota, and you can practise any group at any time, including a finished one. The mark on each bar shows the target.
+
+The top of each preparation shows how far all its groups have come towards the target. It reaches 100% when every group is at the target, so extra points in one group never make up for another. The solid line is your progress so far. The dashed line continues your recent pace, the average daily gain over the last seven days, or since you started if that is shorter. A day without ratings counts, except today until you rate something. With a target date, Qard shows the progress projected for that day, when you would finish, and the daily gain needed if you are behind. The projection is an estimate, and it changes no schedules or queues.
 
 Rounds are normal study: ratings are saved to review history and update each card's schedule. Related cards deferred until tomorrow wait until then. A round you leave midway offers **Resume**. Editing a preparation keeps its progress, and deleting one keeps cards, reviews and saved sessions.
