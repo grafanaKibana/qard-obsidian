@@ -2,7 +2,7 @@ import type { QardCard } from '../cards/card-types';
 import { dayDistance } from '../exams/exam-calendar';
 import { localDay } from '../exams/exam-plan';
 import type { Rating, ReviewEvent, ReviewState } from '../review/scheduler';
-import { groupCards, RATING_POINTS, type Preparation } from './preparation';
+import { countedReviews, groupCards, RATING_POINTS, type Preparation } from './preparation';
 
 /** Days of study that set the pace. */
 export const PACE_DAYS = 7;
@@ -31,14 +31,11 @@ export function projectPreparation(
     .map((group) => groupCards(group, cards, states, now).map((card) => card.id))
     .filter((ids) => ids.length);
   const full = preparation.target * groups.reduce((sum, ids) => sum + ids.length, 0);
-  // An answer that changed needs a new rating, so it counts for nothing in the past either.
-  const counted = new Set(groups.flat().filter((id) => !states[id]?.needsContentCheck));
-  const events = history
-    .filter((e) => e.at >= preparation.createdAt && counted.has(e.cardId))
-    .sort((a, b) => a.at - b.at);
+  const members = new Set(groups.flat());
+  const events = countedReviews(preparation, states, history).filter((e) => members.has(e.cardId));
   const today = localDay(now),
     first = localDay(preparation.createdAt);
-  const byDay = new Map<string, ReviewEvent[]>();
+  const byDay = new Map<string, typeof events>();
   for (const event of events) {
     const day = localDay(event.at);
     byDay.set(day, [...(byDay.get(day) ?? []), event]);
@@ -74,7 +71,10 @@ export function projectPreparation(
   const { day: last, value } = days[days.length - 1]!;
   const window = Math.min(PACE_DAYS, days.length);
   const pace = (value - (days[days.length - 1 - window]?.value ?? 0)) / window;
-  const left = pace > 0 ? Math.ceil((1 - value) / pace - 1e-9) : Infinity;
+  const left = pace > 0 ? (1 - value) / pace : Infinity,
+    wholeDays = Math.ceil(left - 1e-9);
+  /** Expected progress a number of days after the last counted one. Lost progress is not continued. */
+  const expected = (after: number) => Math.min(1, value + Math.max(0, pace) * after);
   const { date } = preparation;
   const daysLeft = date ? Math.max(0, dayDistance(last, date)) : undefined;
   return {
@@ -83,10 +83,12 @@ export function projectPreparation(
     /** Progress gained per day; zero or less when recent ratings gained nothing. */
     pace,
     started: events.length > 0,
-    finish: value < 1 && left <= MAX_DAYS ? addDays(last, left) : undefined,
+    finish: value < 1 && wholeDays <= MAX_DAYS ? addDays(last, wholeDays) : undefined,
+    /** Days until the pace reaches the target, with the fraction that `finish` rounds up. */
+    left,
+    expected,
     /** Expected progress on the target date. */
-    projected:
-      daysLeft === undefined ? undefined : Math.min(1, value + Math.max(0, pace) * daysLeft),
+    projected: daysLeft === undefined ? undefined : expected(daysLeft),
     /** Daily gain that would finish on the target date. */
     needed: daysLeft ? (1 - value) / daysLeft : undefined,
     overdue: !!date && date < today,

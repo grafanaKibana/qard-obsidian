@@ -2,12 +2,12 @@ import { expect, it } from 'vitest';
 import { parseCards } from '../src/cards/parser';
 import { topicKey } from '../src/decks/deck-index';
 import {
-  groupProgress,
   nextRound,
   preparationProgress,
   readPreparations,
   type Preparation,
 } from '../src/preparation/preparation';
+import { projectPreparation } from '../src/preparation/projection';
 import { progressSnapshot, validateProgress } from '../src/review/progress-backups';
 import { ReviewStore } from '../src/review/review-store';
 import { readSessions } from '../src/review/saved-session';
@@ -49,7 +49,7 @@ const rated = (id: number, lastRating: Rating, more: Partial<ReviewState> = {}):
 });
 const states = (...list: ReviewState[]) => Object.fromEntries(list.map((s) => [s.cardId, s]));
 const cells = (saved: Record<string, ReviewState>, target = 80) =>
-  groupProgress({ ...preparation, target }, preparation.groups[0]!, cards, saved, now);
+  preparationProgress({ ...preparation, target }, cards, saved, [], now).groups[0]!;
 
 it('raises a group further for better ratings and lowers it for a forgotten card', () => {
   const level = (rating: Rating) => cells(states(rated(0, rating))).level;
@@ -80,6 +80,23 @@ it('ignores ratings from before the preparation and answers that changed since',
   );
   expect(progress).toMatchObject({ level: 0, unrated: 4 });
 });
+it('agrees with the projection when only the history or only the state has the rating', () => {
+  const saved = states(
+    { ...rated(0, 3), lastRating: undefined },
+    rated(1, 4),
+    rated(2, 1, { reviewCount: 0 }),
+  );
+  const history = [
+    { cardId: 'id-0', at: now - 1000, rating: 3 as const, scheduled: true },
+    { cardId: 'id-2', at: now - 1000, rating: 4 as const, scheduled: true },
+  ];
+  const one = { ...preparation, groups: [preparation.groups[0]!] };
+  expect(preparationProgress(one, cards, saved, history, now).groups[0]).toMatchObject({
+    level: 45,
+    unrated: 2,
+  });
+  expect(projectPreparation(one, cards, saved, history, now).value).toBeCloseTo(180 / 320);
+});
 it('leaves paused cards out of the level and holds deferred cards until tomorrow', () => {
   const progress = cells(
     states(
@@ -93,14 +110,14 @@ it('leaves paused cards out of the level and holds deferred cards until tomorrow
 });
 it('stays on a group until it reaches the target, then moves to the next one', () => {
   const weak = states(rated(0, 3), rated(1, 1));
-  expect(nextRound(preparation, 'cells', cards, weak, now).next?.group.id).toBe('cells');
+  expect(nextRound(preparation, 'cells', cards, weak, [], now).next?.group.id).toBe('cells');
   const strong = states(rated(0, 3), rated(1, 3), rated(2, 3), rated(3, 4));
-  expect(nextRound(preparation, 'cells', cards, strong, now).next?.group.id).toBe('plants');
+  expect(nextRound(preparation, 'cells', cards, strong, [], now).next?.group.id).toBe('plants');
   const all = { ...strong, ...states(rated(4, 4), rated(5, 4)) };
-  expect(nextRound(preparation, 'plants', cards, all, now).next).toBeUndefined();
-  expect(preparationProgress(preparation, cards, all, now).reached).toBe(2);
+  expect(nextRound(preparation, 'plants', cards, all, [], now).next).toBeUndefined();
+  expect(preparationProgress(preparation, cards, all, [], now).reached).toBe(2);
   // A finished group can still be practised again.
-  expect(groupProgress(preparation, preparation.groups[1]!, cards, all, now).queue).toHaveLength(2);
+  expect(preparationProgress(preparation, cards, all, [], now).groups[1]!.queue).toHaveLength(2);
 });
 it('goes through every card of a finished group, least recently seen first', () => {
   const done = states(
@@ -117,6 +134,7 @@ it('skips a group without cards when choosing the current one', () => {
     { ...preparation, groups: [empty, ...preparation.groups] },
     cards,
     {},
+    [],
     now,
   );
   expect(progress.current?.group.id).toBe('cells');

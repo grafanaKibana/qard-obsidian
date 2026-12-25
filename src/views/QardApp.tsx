@@ -51,7 +51,7 @@ import { LessonView } from '../components/learn/LessonView';
 import type { LearnNav } from './navigation';
 import { todayDueCards } from '../review/today-cards';
 import type { SessionStart } from '../review/review-store';
-import { groupProgress, type Preparation } from '../preparation/preparation';
+import { preparationProgress, type Preparation } from '../preparation/preparation';
 import { scheduler, isBuried } from '../review/scheduler';
 import { ignoresStudyKey, studyActionFor } from '../review/keyboard';
 import { aiOn } from '../settings/settings';
@@ -241,15 +241,10 @@ export function QardApp({ services, request }: { services: QardServices; request
   };
   /** One round of a preparation group. Learning cards repeat within it, as in any normal session. */
   const practise = (preparation: Preparation, groupId: string) => {
-    const group = preparation.groups.find((item) => item.id === groupId);
-    const queue = group
-      ? groupProgress(
-          preparation,
-          group,
-          services.index.getSnapshot().cards,
-          services.reviews.getSnapshot().states,
-        ).queue
-      : [];
+    const { states, history } = services.reviews.getSnapshot(),
+      { cards } = services.index.getSnapshot();
+    const { groups } = preparationProgress(preparation, cards, states, history);
+    const queue = groups.find((item) => item.group.id === groupId)?.queue ?? [];
     return start(queue, 'normal', undefined, 'all', {
       extraNew: true,
       preparation: { id: preparation.id, group: groupId },

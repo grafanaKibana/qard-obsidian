@@ -103,7 +103,13 @@ export function PreparationView({
       )}
       <div className="qard-exam-plan-list">
         {saved.preparations.map((preparation) => {
-          const progress = preparationProgress(preparation, index.cards, saved.states, now);
+          const progress = preparationProgress(
+            preparation,
+            index.cards,
+            saved.states,
+            saved.history,
+            now,
+          );
           const open = expanded.includes(preparation.id) || preparation.groups.length === 1;
           const shown = progress.groups.filter((item) => open || item === progress.current);
           const title = (

@@ -31,12 +31,31 @@ const rate = (id: number, day: number, rating: Rating = 3): ReviewEvent => ({
   rating,
   scheduled: true,
 });
+const state = (e: ReviewEvent): ReviewState => ({
+  cardId: e.cardId,
+  interval: 1,
+  ease: 2.5,
+  lapses: 0,
+  reviewCount: 1,
+  lastReviewed: e.at,
+  lastRating: e.rating,
+});
 const project = (
   history: ReviewEvent[],
   today: number,
   more: Partial<Preparation> = {},
   states: Record<string, ReviewState> = {},
-) => projectPreparation({ ...preparation, ...more }, cards, states, history, at(today, 20));
+) => {
+  // Every rated card has a state, as in saved progress; its own tests may change it.
+  const rated = Object.fromEntries(history.map((e) => [e.cardId, state(e)]));
+  return projectPreparation(
+    { ...preparation, ...more },
+    cards,
+    { ...rated, ...states },
+    history,
+    at(today, 20),
+  );
+};
 
 it('replays ratings by day and projects the recent pace to the target date', () => {
   const p = project([rate(0, 1), rate(1, 2), rate(2, 2)], 2, { date: '2026-10-05' });
@@ -70,26 +89,27 @@ it('completes only when every group reaches the target, whatever the others scor
   expect(all).toMatchObject({ value: 1, finish: undefined });
 });
 it('ignores earlier ratings, paused cards and changed answers, and marks a passed date', () => {
-  const state = (id: number, more: Partial<ReviewState>) => ({
-    [`id-${id}`]: {
-      cardId: `id-${id}`,
-      interval: 1,
-      ease: 2.5,
-      lapses: 0,
-      reviewCount: 1,
-      ...more,
-    },
-  });
   const early = { ...rate(0, 1), at: at(1, 7) };
   const p = project(
     [early, rate(1, 1), rate(2, 1)],
     1,
     { date: '2026-09-30' },
     {
-      ...state(1, { paused: true }),
-      ...state(2, { needsContentCheck: true }),
+      'id-1': { ...state(rate(1, 1)), paused: true },
+      'id-2': { ...state(rate(2, 1)), needsContentCheck: true },
     },
   );
   expect(p).toMatchObject({ value: 0, started: false, overdue: true });
   expect(project([], 1)).toMatchObject({ value: 0, started: false, finish: undefined });
+});
+it('continues at the exact pace, and never continues lost progress', () => {
+  // Four of ten cards on the first day leave a day and a half at the same pace.
+  const p = project([rate(0, 1), rate(1, 1), rate(2, 1), rate(5, 1)], 1);
+  expect(p.pace).toBeCloseTo(0.4);
+  expect(p.left).toBeCloseTo(1.5);
+  expect(p.finish).toBe('2026-10-03');
+  expect([p.expected(1), p.expected(2)]).toEqual([expect.closeTo(0.8), 1]);
+  const lost = project([rate(0, 1), rate(0, 10, 1)], 10, { date: '2026-10-20' });
+  expect(lost.pace).toBeLessThan(0);
+  expect([lost.value, lost.projected, lost.expected(5)]).toEqual([0, 0, 0]);
 });

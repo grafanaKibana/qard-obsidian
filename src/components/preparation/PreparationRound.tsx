@@ -24,7 +24,13 @@ export function PreparationRound({
   if (!preparation) {
     return null;
   }
-  const { finished, next } = nextRound(preparation, session.group, index.cards, saved.states);
+  const { finished, next } = nextRound(
+    preparation,
+    session.group,
+    index.cards,
+    saved.states,
+    saved.history,
+  );
   if (!finished) {
     return null;
   }

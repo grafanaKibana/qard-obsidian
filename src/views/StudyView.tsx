@@ -660,6 +660,12 @@ export function StudyView({
     );
   }
   if (!card) {
+    // A saved round outlives its deleted preparation or group, and then ends like any other session.
+    const round = saved.preparations
+      .find((item) => item.id === session?.preparation?.id)
+      ?.groups.some((group) => group.id === session?.preparation?.group)
+      ? session?.preparation
+      : undefined;
     return (
       <div className="qard-summary">
         <CheckCircle2 size={32} />
@@ -677,13 +683,8 @@ export function StudyView({
             <span>this visit</span>
           </div>
         </div>
-        {session?.preparation && practise && (
-          <PreparationRound
-            services={services}
-            session={session.preparation}
-            busy={busy}
-            practise={practise}
-          />
+        {round && practise && (
+          <PreparationRound services={services} session={round} busy={busy} practise={practise} />
         )}
         {!cram && <SessionDifficultyChart results={results} />}
         {!!repairCount && (
@@ -708,7 +709,7 @@ export function StudyView({
           </p>
         )}
         <div className="qard-actions">
-          {!!session?.remainingIds?.length && !session.preparation && continueBatch && (
+          {!!session?.remainingIds?.length && !round && continueBatch && (
             <button
               className="qard-primary"
               disabled={busy}
@@ -755,7 +756,7 @@ export function StudyView({
               Cram again
             </button>
           )}
-          {!session?.preparation &&
+          {!round &&
             activeCards.some((c) => results.some((r) => r.cardId === c.id && r.rating < 3)) && (
               <button
                 disabled={busy}
