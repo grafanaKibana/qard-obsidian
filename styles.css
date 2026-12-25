@@ -6391,10 +6391,41 @@ div.qard-ask-q {
   stroke-dasharray: 4 4;
 }
 
-.qard-projection-day {
+.qard-projection-cursor {
   position: absolute;
   top: 0;
   bottom: 0;
+  width: 1px;
+  background: var(--qard-muted);
+  opacity: 0.5;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.qard-projection-tip {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  z-index: 1;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 9px;
+  border: 1px solid var(--qard-border);
+  border-radius: 7px;
+  background: var(--qard-bg);
+  box-shadow: 0 2px 8px #0002;
+  font-size: 11px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.qard-projection-tip strong {
+  font-size: 13px;
+  font-weight: 550;
+}
+
+.qard-projection-tip span {
+  color: var(--qard-muted);
 }
 
 .qard-projection-point {

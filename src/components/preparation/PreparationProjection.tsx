@@ -1,12 +1,21 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import type { QardCard } from '../../cards/card-types';
 import { dayDistance } from '../../exams/exam-calendar';
 import { localDay } from '../../exams/exam-plan';
 import type { Preparation } from '../../preparation/preparation';
-import { PACE_DAYS, projectPreparation, type Projection } from '../../preparation/projection';
+import {
+  addDays,
+  PACE_DAYS,
+  projectPreparation,
+  type Projection,
+} from '../../preparation/projection';
 import type { PluginData } from '../../review/review-store';
 
-const percent = (value: number) => `${Math.floor(value * 100 + 1e-9)}%`;
+/** Rounded down, so it never shows 100% early; small values keep a decimal to show early progress. */
+const percent = (value: number) => {
+  const scale = value < 0.1 ? 10 : 1;
+  return `${Math.floor(value * 100 * scale + 1e-9) / scale}%`;
+};
 const rate = (value: number) => `${(value * 100).toFixed(value < 0.095 ? 1 : 0)}%`;
 const dayCount = (count: number) => `${count} ${count === 1 ? 'day' : 'days'}`;
 
@@ -71,6 +80,18 @@ export function PreparationProjection({
     y = (value: number) => 100 - value * 100;
   const expected = goal ? (date ? p.projected! : 1) : undefined;
   const text = outlook(p, today, date);
+  const [hovered, setHovered] = useState<number>();
+  // The chart may have changed since the pointer last moved.
+  const index = hovered === undefined ? undefined : Math.min(hovered, span - 1);
+  const point =
+    index === undefined
+      ? undefined
+      : {
+          day: addDays(first, index),
+          projected: index >= p.days.length,
+          value:
+            p.days[index]?.value ?? Math.min(1, p.value + p.pace * (index - p.days.length + 1)),
+        };
   const label = (day: string) =>
     new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   return (
@@ -96,7 +117,15 @@ export function PreparationProjection({
       {p.started && (
         <div className="qard-projection-chart" role="img" aria-label={text}>
           <span className="qard-projection-top">Target</span>
-          <div className="qard-projection-plot">
+          <div
+            className="qard-projection-plot"
+            onMouseMove={(event) => {
+              const box = event.currentTarget.getBoundingClientRect();
+              const step = Math.round(((event.clientX - box.left) / box.width) * span) - 1;
+              setHovered(Math.min(span - 1, Math.max(0, step)));
+            }}
+            onMouseLeave={() => setHovered(undefined)}
+          >
             <svg viewBox="0 0 100 100" preserveAspectRatio="none">
               <path className="qard-projection-axis" d="M 0 0 H 100 M 0 100 H 100" />
               <path
@@ -114,18 +143,29 @@ export function PreparationProjection({
                 />
               )}
             </svg>
-            {p.days.map((d) => (
-              <span
-                className="qard-projection-day"
-                key={d.day}
-                title={`${label(d.day)}: ${percent(d.value)}`}
-                style={{ insetInlineStart: `${x(d.day) - 100 / span}%`, width: `${100 / span}%` }}
-              />
-            ))}
             <span
               className="qard-projection-point"
               style={{ left: `${x(last)}%`, top: `${y(p.value)}%` }}
             />
+            {point && (
+              <>
+                <span className="qard-projection-cursor" style={{ left: `${x(point.day)}%` }} />
+                <span
+                  className="qard-projection-point"
+                  style={{ left: `${x(point.day)}%`, top: `${y(point.value)}%` }}
+                />
+                <div
+                  className="qard-projection-tip"
+                  style={{ left: `${x(point.day)}%`, transform: `translateX(-${x(point.day)}%)` }}
+                >
+                  <strong>{percent(point.value)}</strong>
+                  <span>
+                    {label(point.day)}
+                    {point.projected && ' · projected'}
+                  </span>
+                </div>
+              </>
+            )}
           </div>
           <div className="qard-projection-dates">
             <span>{label(first)}</span>
