@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useId, useMemo, useState } from 'react';
 import { getIcon, getIconIds } from 'obsidian';
-import { X } from 'lucide-react';
+import { Info, X } from 'lucide-react';
 import { canonicalDeck, deckLineage, deckPath } from '../decks/deck-index';
 import { deckLimits, deckRetention, withDeckOptions } from '../decks/deck-options';
 import {
@@ -38,6 +38,7 @@ export function DeckOptions({
     [busy, setBusy] = useState(false);
   const icon = iconDraft ?? own.icon ?? '',
     color = colorDraft ?? own.color ?? '';
+  const id = useId();
   const icons = useMemo(() => getIconIds().sort(), []);
   const availableIcons = useMemo(() => new Set(icons), [icons]);
   const iconId = icon.trim();
@@ -101,7 +102,10 @@ export function DeckOptions({
   return (
     <section className="qard-deck-options" aria-label={`Deck options for ${name}`}>
       <header>
-        <h2>Deck options · {name}</h2>
+        <div>
+          <h2>Deck options</h2>
+          <p className="qard-deck-options-name">{name}</p>
+        </div>
         <button
           className="qard-icon-button"
           aria-label="Close deck options"
@@ -111,51 +115,59 @@ export function DeckOptions({
           <X size={16} />
         </button>
       </header>
-      <p className="qard-muted qard-small">
-        Scheduling options apply to this deck and its subdecks, unless a subdeck sets its own.
-      </p>
-      <label>
-        <span>Target retention (%)</span>
-        <input
-          type="number"
-          min={70}
-          max={97}
-          step="any"
-          value={target}
-          disabled={busy}
-          placeholder={String(inherited.value * 100)}
-          onChange={(e) => {
-            setTarget(e.target.value);
-            setTargetEdited(true);
-          }}
-        />
-        <small className="qard-muted">
-          Empty uses {inherited.value * 100}% from {inherited.from ?? 'your Qard settings'}.
-          {settings.scheduler === 'fsrs' ? '' : ' Only the FSRS scheduler uses this.'}
-        </small>
-      </label>
-      <label>
-        <span>New cards per day</span>
-        <input
-          type="number"
-          min={1}
-          max={10000}
-          step={1}
-          value={limit}
-          disabled={busy}
-          placeholder="No deck limit"
-          onChange={(e) => setLimit(e.target.value)}
-        />
-        <small className="qard-muted">
-          Shared by this deck and its subdecks.
-          {above.length
-            ? ` ${above.map((entry) => `${entry.deck} allows ${entry.limit}`).join('; ')} as well.`
-            : ''}
-          {settings.newCardsPerDay
-            ? ` Your overall limit of ${settings.newCardsPerDay} still applies.`
-            : ''}
-        </small>
-      </label>
+      <fieldset className="qard-deck-settings-section">
+        <legend>Scheduling</legend>
+        <div className="qard-deck-setting">
+          <div className="qard-deck-setting-copy">
+            <label htmlFor={`${id}-retention`}>Target retention (%)</label>
+            <p className="qard-muted" id={`${id}-retention-help`}>
+              Empty uses {inherited.value * 100}% from {inherited.from ?? 'your Qard settings'}.
+              {settings.scheduler === 'fsrs' ? '' : ' Only the FSRS scheduler uses this.'}
+            </p>
+          </div>
+          <input
+            id={`${id}-retention`}
+            aria-describedby={`${id}-retention-help`}
+            type="number"
+            min={70}
+            max={97}
+            step="any"
+            value={target}
+            disabled={busy}
+            placeholder={String(inherited.value * 100)}
+            onChange={(e) => {
+              setTarget(e.target.value);
+              setTargetEdited(true);
+            }}
+          />
+        </div>
+        <div className="qard-deck-setting">
+          <div className="qard-deck-setting-copy">
+            <label htmlFor={`${id}-limit`}>New cards per day</label>
+            <p className="qard-muted" id={`${id}-limit-help`}>
+              Shared by this deck and its subdecks.
+              {above.length
+                ? ` ${above.map((entry) => `${entry.deck} allows ${entry.limit}`).join('; ')} as well.`
+                : ''}
+              {settings.newCardsPerDay
+                ? ` Your overall limit of ${settings.newCardsPerDay} still applies.`
+                : ''}
+            </p>
+          </div>
+          <input
+            id={`${id}-limit`}
+            aria-describedby={`${id}-limit-help`}
+            type="number"
+            min={1}
+            max={10000}
+            step={1}
+            value={limit}
+            disabled={busy}
+            placeholder="No deck limit"
+            onChange={(e) => setLimit(e.target.value)}
+          />
+        </div>
+      </fieldset>
       <DeckAppearance
         name={badgeName ?? deckPath(name).at(-1) ?? name}
         icon={icon}
@@ -170,14 +182,21 @@ export function DeckOptions({
           {error}
         </p>
       )}
-      <div className="qard-actions">
+      <footer className="qard-actions qard-deck-options-footer">
+        <span
+          className="qard-deck-options-info"
+          title="Scheduling applies to this deck and nested decks unless they set their own options. Appearance applies only to this deck."
+          aria-label="Scheduling applies to this deck and nested decks unless they set their own options. Appearance applies only to this deck."
+        >
+          <Info size={16} />
+        </span>
         <button disabled={busy} onClick={close}>
           Cancel
         </button>
         <button className="qard-primary" disabled={busy} onClick={() => void submit()}>
           Save options
         </button>
-      </div>
+      </footer>
     </section>
   );
 }

@@ -90,10 +90,13 @@ it('nests decks under their parents, opens real decks and studies a whole subtre
   await click(row('Genetics'));
   expect(open).toHaveBeenLastCalledWith('Biology::Genetics');
   await click(button('Collapse Biology::Genetics'));
-  expect(names()).toEqual(['Biology', 'Cells', 'Genetics', 'Chemistry']);
+  const geneticsChildren = row('Genetics').closest('.qard-deck-node')!.lastElementChild!;
+  expect(geneticsChildren.classList.contains('is-collapsed')).toBe(true);
+  expect(geneticsChildren.classList.contains('has-deck')).toBe(false);
   await click(button('Collapse Biology'));
-  expect(names()).toEqual(['Biology', 'Chemistry']);
   expect(button('Expand Biology').getAttribute('aria-expanded')).toBe('false');
+  // Collapse is a display state: descendants stay mounted for compact-pane recovery.
+  expect(names()).toEqual(['Biology', 'Cells', 'Genetics', 'DNA', 'Chemistry']);
 });
 
 it('keeps the flat list with full names while searching or filtering', () => {
@@ -161,6 +164,49 @@ it('clears a deck’s own options when both fields are emptied', async () => {
     Array.from(host.querySelectorAll('button')).find((b) => b.textContent === 'Save options')!,
   );
   expect(save).toHaveBeenCalledWith({});
+});
+
+it('keeps virtual parent options and rename reachable without opening a real deck', async () => {
+  const options = vi.fn(),
+    rename = vi.fn(async () => {}),
+    open = vi.fn();
+  library(true, { options, rename, open });
+  await click(button('Manage group Biology::Genetics'));
+  const menu = host.querySelector('.qard-deck-group-popover')!;
+  expect(menu.getAttribute('aria-label')).toBe('Actions for Biology::Genetics');
+  await click([...menu.querySelectorAll('button')].find((x) => x.textContent === 'Deck options')!);
+  expect(options).toHaveBeenCalledExactlyOnceWith('Biology::Genetics', 'Genetics');
+  expect(host.querySelector('.qard-deck-group-popover')).toBeNull();
+  expect(open).not.toHaveBeenCalled();
+  const previous = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function () {
+    this.setAttribute('open', '');
+  };
+  try {
+    await click(button('Manage group Biology::Genetics'));
+    const renameButton = host.querySelector<HTMLButtonElement>(
+      '.qard-deck-group-popover button[aria-label="Rename deck Biology::Genetics"]',
+    )!;
+    await click(renameButton);
+    const dialog = host.querySelector<HTMLDialogElement>('.qard-deck-group-popover dialog')!;
+    expect(dialog.hasAttribute('open')).toBe(true);
+    await act(async () => {
+      const input = dialog.querySelector('input')!;
+      input.value = 'Inheritance';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => {
+      dialog
+        .querySelector('form')!
+        .dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(rename).toHaveBeenCalledExactlyOnceWith('Biology::Genetics', 'Inheritance');
+    expect(host.querySelector('.qard-deck-group-popover')).toBeNull();
+    expect(open).not.toHaveBeenCalled();
+    expect(host.querySelector('[aria-label="Manage group Biology"]')).toBeNull();
+  } finally {
+    HTMLDialogElement.prototype.showModal = previous;
+  }
 });
 
 const appearanceField = (name: string) => {
@@ -351,7 +397,7 @@ it.each([true, false])(
     expect(host.querySelector('.qard-deck-appearance-preview .qard-deck-badge')!.outerHTML).toBe(
       expected,
     );
-    expect(host.querySelector('h2')!.textContent).toContain('Biology::Cells');
+    expect(host.querySelector('.qard-deck-options-name')!.textContent).toContain('Biology::Cells');
   },
 );
 
