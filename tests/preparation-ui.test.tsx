@@ -86,12 +86,20 @@ it('creates ordered groups, then practises, resumes, reorders and deletes', asyn
   ]);
   expect(host.textContent).toContain('0 of 2 groups at 80%');
   expect(host.querySelector('[aria-current="step"]')!.textContent).toContain('Cells');
+  // Only the first unfinished group shows until the list is expanded.
+  const listed = () =>
+    [...host.querySelectorAll('.qard-preparation li strong')].map((item) => item.textContent);
+  expect(listed()).toEqual(['Cells']);
+  await click('Show all 2 groups');
+  expect(listed()).toEqual(['Cells', 'Plants']);
+  await click('Show current group only');
   await click('Practise Cells');
   expect(practise).toHaveBeenCalledWith(saved, saved.groups[0]!.id);
   await act(async () => {
     await services.reviews.review('a', 3);
   });
   expect(host.textContent).toContain('1 of 2 groups at 80%');
+  expect(listed()).toEqual(['Plants']);
   expect(host.querySelector('[aria-current="step"]')!.textContent).toContain('Plants');
   await act(async () => {
     await services.reviews.startSession(

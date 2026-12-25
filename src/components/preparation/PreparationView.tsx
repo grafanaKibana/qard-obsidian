@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import { ListChecks, Plus } from 'lucide-react';
+import { ChevronDown, ListChecks, Plus } from 'lucide-react';
 import {
   preparationProgress,
   type GroupProgress,
@@ -48,6 +48,7 @@ export function PreparationView({
   const saved = useSyncExternalStore(services.reviews.subscribe, services.reviews.getSnapshot);
   const index = useSyncExternalStore(services.index.subscribe, services.index.getSnapshot);
   const [busy, setBusy] = useState(false),
+    [expanded, setExpanded] = useState<string[]>([]),
     [deleting, setDeleting] = useState(''),
     [error, setError] = useState('');
   async function run(action: () => Promise<void>) {
@@ -103,6 +104,8 @@ export function PreparationView({
       <div className="qard-exam-plan-list">
         {saved.preparations.map((preparation) => {
           const progress = preparationProgress(preparation, index.cards, saved.states, now);
+          const open = expanded.includes(preparation.id) || preparation.groups.length === 1;
+          const shown = progress.groups.filter((item) => open || item === progress.current);
           const active = (groupId: string) =>
             saved.sessions.find(
               (item) =>
@@ -128,32 +131,50 @@ export function PreparationView({
                   now={now}
                 />
               )}
-              <ol>
-                {progress.groups.map((item) => {
-                  const session = active(item.group.id),
-                    current = progress.current === item;
-                  return (
-                    <li key={item.group.id} aria-current={current ? 'step' : undefined}>
-                      <GroupLevel progress={item} target={preparation.target} />
-                      <div>
-                        <span className="qard-muted">{remaining(item)}</span>
-                        <button
-                          className={current ? 'qard-primary' : undefined}
-                          aria-label={`${session ? 'Resume' : 'Practise'} ${item.group.name}`}
-                          disabled={busy || index.loading || (!session && !item.queue.length)}
-                          onClick={() =>
-                            void run(() =>
-                              session ? resume(session.id) : practise(preparation, item.group.id),
-                            )
-                          }
-                        >
-                          {session ? 'Resume' : 'Practise'}
-                        </button>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ol>
+              {shown.length > 0 && (
+                <ol>
+                  {shown.map((item) => {
+                    const session = active(item.group.id),
+                      current = progress.current === item;
+                    return (
+                      <li key={item.group.id} aria-current={current ? 'step' : undefined}>
+                        <GroupLevel progress={item} target={preparation.target} />
+                        <div>
+                          <span className="qard-muted">{remaining(item)}</span>
+                          <button
+                            className={current ? 'qard-primary' : undefined}
+                            aria-label={`${session ? 'Resume' : 'Practise'} ${item.group.name}`}
+                            disabled={busy || index.loading || (!session && !item.queue.length)}
+                            onClick={() =>
+                              void run(() =>
+                                session ? resume(session.id) : practise(preparation, item.group.id),
+                              )
+                            }
+                          >
+                            {session ? 'Resume' : 'Practise'}
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+              {preparation.groups.length > 1 && (
+                <button
+                  className="qard-exam-details-toggle"
+                  aria-expanded={open}
+                  onClick={() =>
+                    setExpanded((old) =>
+                      open ? old.filter((id) => id !== preparation.id) : [...old, preparation.id],
+                    )
+                  }
+                >
+                  {open
+                    ? 'Show current group only'
+                    : `Show all ${preparation.groups.length} groups`}
+                  <ChevronDown size={14} />
+                </button>
+              )}
               {deleting === preparation.id ? (
                 <div className="qard-confirm">
                   <p>Delete this preparation? Cards, reviews and saved sessions stay saved.</p>
