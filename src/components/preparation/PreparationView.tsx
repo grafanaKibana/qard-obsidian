@@ -5,6 +5,7 @@ import {
   type GroupProgress,
   type Preparation,
 } from '../../preparation/preparation';
+import { savedRound } from '../../review/saved-session';
 import type { QardServices } from '../../views/services';
 import { LibraryHeader } from '../library/LibraryHeader';
 import { GroupLevel } from './GroupLevel';
@@ -28,12 +29,10 @@ function remaining(progress: GroupProgress): string {
 export function PreparationView({
   services,
   practise,
-  resume,
   ...navigation
 }: {
   services: QardServices;
   practise: (preparation: Preparation, groupId: string) => Promise<void>;
-  resume: (id: string) => Promise<void>;
   decks: () => void;
   tests?: () => void;
   learn?: () => void;
@@ -120,11 +119,6 @@ export function PreparationView({
               </p>
             </div>
           );
-          const active = (groupId: string) =>
-            saved.sessions.find(
-              (item) =>
-                item.preparation?.id === preparation.id && item.preparation.group === groupId,
-            );
           return (
             <section
               className="qard-exam-plan qard-preparation"
@@ -146,7 +140,7 @@ export function PreparationView({
               {shown.length > 0 && (
                 <ol>
                   {shown.map((item) => {
-                    const session = active(item.group.id),
+                    const session = savedRound(saved.sessions, preparation.id, item.group.id),
                       current = progress.current === item;
                     return (
                       <li key={item.group.id} aria-current={current ? 'step' : undefined}>
@@ -157,11 +151,7 @@ export function PreparationView({
                             className={current ? 'qard-primary' : undefined}
                             aria-label={`${session ? 'Resume' : 'Practise'} ${item.group.name}`}
                             disabled={busy || index.loading || (!session && !item.queue.length)}
-                            onClick={() =>
-                              void run(() =>
-                                session ? resume(session.id) : practise(preparation, item.group.id),
-                              )
-                            }
+                            onClick={() => void run(() => practise(preparation, item.group.id))}
                           >
                             {session ? 'Resume' : 'Practise'}
                           </button>

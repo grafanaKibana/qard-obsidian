@@ -11,7 +11,7 @@ import { LibraryTabs } from '../components/library/LibraryHeader';
 import type { Deck, QardCard } from '../cards/card-types';
 import type { CardDraft } from '../cards/card-writer';
 import type { Selection, SessionStyle, StudyMode } from '../review/session';
-import { hasRemainingSession } from '../review/saved-session';
+import { hasRemainingSession, savedRound } from '../review/saved-session';
 import {
   buildDeckTree,
   buildDecks,
@@ -239,10 +239,14 @@ export function QardApp({ services, request }: { services: QardServices; request
       notice,
     });
   };
-  /** One round of a preparation group. Learning cards repeat within it, as in any normal session. */
+  /** One round of a preparation group, or the rest of an unfinished one. Learning cards repeat within it. */
   const practise = (preparation: Preparation, groupId: string) => {
-    const { states, history } = services.reviews.getSnapshot(),
+    const { states, history, sessions } = services.reviews.getSnapshot(),
       { cards } = services.index.getSnapshot();
+    const unfinished = savedRound(sessions, preparation.id, groupId);
+    if (unfinished) {
+      return resume(unfinished.id);
+    }
     const { groups } = preparationProgress(preparation, cards, states, history);
     const queue = groups.find((item) => item.group.id === groupId)?.queue ?? [];
     return start(queue, 'normal', undefined, 'all', {
@@ -867,7 +871,6 @@ export function QardApp({ services, request }: { services: QardServices; request
               learn={ai ? learnNav.learn : undefined}
               plans={plans}
               practise={practise}
-              resume={resume}
             />
           )}
           {screen.kind === 'tests' && (

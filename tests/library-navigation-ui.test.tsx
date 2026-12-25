@@ -171,3 +171,45 @@ it('hides AI workspaces and buttons while AI features are off, and brings them b
     'Preparation',
   ]);
 });
+it('moves on to the unfinished round of the next preparation group instead of starting another', async () => {
+  (services as { writer: unknown }).writer = { ensureStable: async (cards: unknown) => cards };
+  services.index.update(
+    'biology.md',
+    '---\nqard-deck: Biology\n---\n<!-- qard-id: b -->\n> [!qard]- Cell\n> Unit of life\n\n<!-- qard-id: c -->\n> [!qard]- Gene\n> Unit of heredity\n',
+  );
+  const group = (deck: string) => ({
+    id: deck,
+    name: deck,
+    selection: { decks: [deck], topics: [], cards: [] },
+  });
+  await services.reviews.savePreparation({
+    id: 'prep',
+    name: 'Interview',
+    target: 80,
+    createdAt: Date.now(),
+    groups: [group('Networks'), group('Biology')],
+  });
+  const cards = services.index.getSnapshot().cards.filter((card) => card.deck === 'Biology');
+  const saved = await services.reviews.startSession(cards, 'normal', undefined, 'all', {
+    preparation: { id: 'prep', group: 'Biology' },
+  });
+  await services.reviews.review('b', 3, Date.now(), { id: saved.id, position: 0 });
+  await click('Preparation');
+  await click('Practise');
+  await services.reviews.saveSettings({
+    ...services.reviews.getSnapshot().settings,
+    scheduler: 'simple',
+  });
+  const study = async (value: string) => {
+    await act(async () => {
+      host.dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true }));
+      await services.reviews.flush().catch(() => {});
+    });
+  };
+  await study(' ');
+  await study('4');
+  expect(host.textContent).toContain('Networks reached its target. Biology is next.');
+  await click('Resume Biology');
+  expect(host.querySelector('.qard-study')!.textContent).toContain('Gene');
+  expect(services.reviews.getSnapshot().sessions.map((session) => session.id)).toEqual([saved.id]);
+});

@@ -36,6 +36,11 @@ export interface SessionStep {
 }
 export const stableId = (id: unknown): id is string =>
   typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id);
+/** The unfinished round of a preparation group, if there is one. */
+export const savedRound = (sessions: SavedSession[], preparation: string, group: string) =>
+  sessions.find(
+    (session) => session.preparation?.id === preparation && session.preparation.group === group,
+  );
 export const hasRemainingSession = (session: SavedSession): boolean =>
   session.position < session.cardIds.length || !!session.learning?.length;
 

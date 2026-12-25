@@ -11,11 +11,9 @@ import { ReviewStore } from '../src/review/review-store';
 import type { QardServices } from '../src/views/services';
 
 let host: HTMLElement, root: Root, services: QardServices;
-const practise = vi.fn(async () => {}),
-  resume = vi.fn(async () => {});
+const practise = vi.fn(async () => {});
 beforeEach(() => {
   practise.mockClear();
-  resume.mockClear();
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -54,13 +52,7 @@ const include = (deck: string) =>
 async function create() {
   await act(async () =>
     root.render(
-      <PreparationView
-        services={services}
-        practise={practise}
-        resume={resume}
-        decks={vi.fn()}
-        plans={vi.fn()}
-      />,
+      <PreparationView services={services} practise={practise} decks={vi.fn()} plans={vi.fn()} />,
     ),
   );
   await click('New preparation');
@@ -111,7 +103,7 @@ it('creates ordered groups, then practises, resumes, reorders and deletes', asyn
     );
   });
   await click('Resume Plants');
-  expect(resume).toHaveBeenCalledWith(services.reviews.getSnapshot().sessions[0]!.id);
+  expect(practise).toHaveBeenLastCalledWith(saved, saved.groups[1]!.id);
   await click('Edit');
   await click('Move Plants up');
   await click('Save preparation');
