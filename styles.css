@@ -6213,6 +6213,14 @@ div.qard-ask-q {
   overflow-wrap: anywhere;
 }
 
+.qard-preparation header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px 32px;
+}
+
 .qard-preparation header p {
   margin-top: 4px;
   font-size: 12px;
@@ -6333,7 +6341,7 @@ div.qard-ask-q {
 .qard-projection-stats {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 32px;
+  gap: 12px 28px;
 }
 
 .qard-projection-stats > div {

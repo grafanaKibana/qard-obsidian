@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { QardCard } from '../../cards/card-types';
 import { dayDistance } from '../../exams/exam-calendar';
 import { localDay } from '../../exams/exam-plan';
@@ -59,11 +59,14 @@ export function PreparationProjection({
   cards,
   data,
   now,
+  children,
 }: {
   preparation: Preparation;
   cards: QardCard[];
   data: Pick<PluginData, 'states' | 'history'>;
   now: number;
+  /** The preparation's title, shown in the same row as the numbers. */
+  children: ReactNode;
 }) {
   const p = useMemo(
     () => projectPreparation(preparation, cards, data.states, data.history, now),
@@ -96,24 +99,27 @@ export function PreparationProjection({
     new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   return (
     <section className="qard-projection" aria-label="Progress and projection">
-      <div className="qard-projection-stats">
-        <div>
-          <strong>{percent(p.value)}</strong>
-          <span>of the way to the target</span>
+      <header>
+        {children}
+        <div className="qard-projection-stats">
+          <div>
+            <strong>{percent(p.value)}</strong>
+            <span>of the way to the target</span>
+          </div>
+          {date && !p.overdue && p.pace > 0 && p.value < 1 && (
+            <div>
+              <strong>{percent(p.projected!)}</strong>
+              <span>projected by {label(date)}</span>
+            </div>
+          )}
+          {date && (
+            <div>
+              <strong>{p.overdue ? 'Passed' : dayCount(dayDistance(today, date))}</strong>
+              <span>{p.overdue ? `target date ${label(date)}` : `until ${label(date)}`}</span>
+            </div>
+          )}
         </div>
-        {date && !p.overdue && p.pace > 0 && p.value < 1 && (
-          <div>
-            <strong>{percent(p.projected!)}</strong>
-            <span>projected by {label(date)}</span>
-          </div>
-        )}
-        {date && (
-          <div>
-            <strong>{p.overdue ? 'Passed' : dayCount(dayDistance(today, date))}</strong>
-            <span>{p.overdue ? `target date ${label(date)}` : `until ${label(date)}`}</span>
-          </div>
-        )}
-      </div>
+      </header>
       {p.started && (
         <div className="qard-projection-chart" role="img" aria-label={text}>
           <span className="qard-projection-top">Target</span>
