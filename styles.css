@@ -7092,7 +7092,13 @@ div.qard-ask-q {
   line-height: 1.6;
 }
 
-/* Preparation: ordered groups, each with a level and its target. */
+/* Preparation: ordered groups, each with a level and its target.
+   Cards share a row on wide panes, so they adapt to their own width, not the pane's. */
+.qard-preparation {
+  container-type: inline-size;
+  container-name: qard-preparation;
+}
+
 .qard-app .qard-preparation h2 {
   font-size: 17px;
   line-height: 1.4;
@@ -7101,10 +7107,8 @@ div.qard-ask-q {
 
 .qard-preparation header {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 14px 32px;
+  flex-direction: column;
+  gap: 14px;
 }
 
 .qard-preparation header p {
@@ -7222,12 +7226,14 @@ div.qard-ask-q {
 .qard-projection > p {
   font-size: 13px;
   line-height: 1.6;
+  text-wrap: pretty;
 }
 
 .qard-projection-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px 28px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 12px;
 }
 
 .qard-projection-stats > div {
@@ -7239,6 +7245,10 @@ div.qard-ask-q {
 .qard-projection-stats strong {
   font-size: 20px;
   font-weight: 550;
+}
+
+.qard-projection-stats span {
+  text-wrap: balance;
 }
 
 .qard-projection-stats span,
@@ -7336,6 +7346,41 @@ div.qard-ask-q {
 .qard-projection-dates {
   display: flex;
   justify-content: space-between;
+}
+
+@container qard-preparation (min-width: 560px) {
+  .qard-preparation header {
+    flex-direction: row;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 32px;
+  }
+
+  .qard-projection-stats {
+    grid-auto-columns: auto;
+    flex-shrink: 0;
+    gap: 28px;
+  }
+}
+
+@container qard-preparation (max-width: 360px) {
+  .qard-projection-stats strong {
+    font-size: 18px;
+  }
+
+  .qard-projection-plot {
+    height: 80px;
+  }
+
+  .qard-preparation .qard-group-level > div:first-child {
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .qard-preparation li[aria-current='step'] > div:last-child {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
 
 .qard-preparation-round {
