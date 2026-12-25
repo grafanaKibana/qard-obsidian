@@ -5,6 +5,9 @@ import { dayDistance, examTone } from '../exams/exam-calendar';
 import { LibraryHeader } from './library/LibraryHeader';
 import { ExamEditor } from './exams/ExamEditor';
 import { ExamCalendar } from './exams/ExamCalendar';
+import { PreparationEditor } from './preparation/PreparationEditor';
+import { PreparationList } from './preparation/PreparationList';
+import type { Preparation } from '../preparation/preparation';
 import { plural } from './common/labels';
 import type { QardCard } from '../cards/card-types';
 import type { QardServices } from '../views/services';
@@ -12,6 +15,7 @@ const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 
 export function ExamPlanner({
   services,
   start,
+  practise,
   resume,
   test,
   back,
@@ -20,6 +24,7 @@ export function ExamPlanner({
 }: {
   services: QardServices;
   start: (cards: QardCard[], examId: string) => Promise<void>;
+  practise: (preparation: Preparation, groupId: string) => Promise<void>;
   resume: (id: string) => Promise<void>;
   /** Absent while AI features are off. */
   test?: (prompt: string) => void;
@@ -36,7 +41,8 @@ export function ExamPlanner({
   const saved = useSyncExternalStore(services.reviews.subscribe, services.reviews.getSnapshot);
   const index = useSyncExternalStore(services.index.subscribe, services.index.getSnapshot);
   const [editing, setEditing] = useState<ExamPlan | 'new'>(),
-    [view, setView] = useState<'exams' | 'calendar'>('exams'),
+    [preparing, setPreparing] = useState<Preparation | 'new'>(),
+    [view, setView] = useState<'exams' | 'calendar' | 'preparation'>('exams'),
     [expanded, setExpanded] = useState('');
   const [focusPlan, setFocusPlan] = useState('');
   useEffect(() => {
@@ -103,6 +109,15 @@ export function ExamPlanner({
       />
     );
   }
+  if (preparing) {
+    return (
+      <PreparationEditor
+        services={services}
+        preparation={preparing === 'new' ? undefined : preparing}
+        done={() => setPreparing(undefined)}
+      />
+    );
+  }
   return (
     <div className="qard-exam-workspace" ref={workspace}>
       <LibraryHeader
@@ -113,9 +128,12 @@ export function ExamPlanner({
         plans={() => setEditing(undefined)}
         title="Plans"
       >
-        <button className="qard-primary" onClick={() => setEditing('new')}>
+        <button
+          className="qard-primary"
+          onClick={() => (view === 'preparation' ? setPreparing('new') : setEditing('new'))}
+        >
           <Plus size={16} />
-          New exam
+          {view === 'preparation' ? 'New preparation' : 'New exam'}
         </button>
       </LibraryHeader>
       <div className="qard-plans-view" role="group" aria-label="Plan view">
@@ -125,6 +143,10 @@ export function ExamPlanner({
         <button aria-pressed={view === 'calendar'} onClick={() => setView('calendar')}>
           <CalendarDays size={15} />
           Calendar
+        </button>
+        <button aria-pressed={view === 'preparation'} onClick={() => setView('preparation')}>
+          Preparation
+          {saved.preparations.length > 0 && <span>{saved.preparations.length}</span>}
         </button>
       </div>
       {error && (
@@ -137,7 +159,15 @@ export function ExamPlanner({
           Loading study material…
         </p>
       )}
-      {view === 'calendar' ? (
+      {view === 'preparation' ? (
+        <PreparationList
+          services={services}
+          now={now}
+          practise={practise}
+          resume={resume}
+          edit={setPreparing}
+        />
+      ) : view === 'calendar' ? (
         <ExamCalendar
           plans={plans}
           today={today}

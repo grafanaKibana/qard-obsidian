@@ -299,3 +299,24 @@ it('keeps study time and usage reset on every device', async () => {
   await settle(p);
   expect(p.phone.data().study).toEqual({});
 });
+
+it('merges preparations made on both devices and does not resurrect a deleted one', async () => {
+  const p = await pair();
+  const preparation = (id: string) => ({
+    id,
+    name: id,
+    target: 80,
+    groups: [{ id: 'g', name: 'Group', selection: { decks: ['Biology'], topics: [], cards: [] } }],
+    createdAt: day(8),
+  });
+  const ids = (data: PluginData) => data.preparations.map((item) => item.id).sort();
+  await p.laptop.store.savePreparation(preparation('laptop'));
+  await p.phone.store.savePreparation(preparation('phone'));
+  p.laptopDisk.copyFrom(p.phoneDisk);
+  await p.laptop.store.syncExternal();
+  expect(ids(p.laptop.data())).toEqual(['laptop', 'phone']);
+  await p.laptop.store.deletePreparation('phone');
+  p.laptopDisk.copyFrom(p.phoneDisk);
+  await p.laptop.store.syncExternal();
+  expect(ids(p.laptop.data())).toEqual(['laptop']);
+});

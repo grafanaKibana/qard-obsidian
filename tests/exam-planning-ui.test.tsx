@@ -9,6 +9,7 @@ import { localDay, type ExamPlan } from '../src/exams/exam-plan';
 import type { QardServices } from '../src/views/services';
 let host: HTMLElement, root: Root, services: QardServices;
 const start = vi.fn(async () => {}),
+  practise = vi.fn(async () => {}),
   resume = vi.fn(async () => {}),
   test = vi.fn();
 beforeEach(() => {
@@ -44,7 +45,14 @@ async function field(selector: string, value: string) {
 it('creates, edits, studies and deletes a persistent plan, and sends its sources to practice test creation', async () => {
   await act(async () =>
     root.render(
-      <ExamPlanner services={services} start={start} resume={resume} test={test} back={vi.fn()} />,
+      <ExamPlanner
+        services={services}
+        start={start}
+        practise={practise}
+        resume={resume}
+        test={test}
+        back={vi.fn()}
+      />,
     ),
   );
   await click('New exam');
@@ -95,7 +103,14 @@ it('creates, edits, studies and deletes a persistent plan, and sends its sources
 it('validates each setup step and preserves choices when going back without saving on cancel', async () => {
   await act(async () =>
     root.render(
-      <ExamPlanner services={services} start={start} resume={resume} test={test} back={vi.fn()} />,
+      <ExamPlanner
+        services={services}
+        start={start}
+        practise={practise}
+        resume={resume}
+        test={test}
+        back={vi.fn()}
+      />,
     ),
   );
   await click('New exam');
@@ -149,7 +164,14 @@ it('opens the upcoming exam month, shows multiple exams and revision, and naviga
   await services.reviews.saveExam({ ...plan, id: 'second', name: 'Second exam' });
   await act(async () =>
     root.render(
-      <ExamPlanner services={services} start={start} resume={resume} test={test} back={vi.fn()} />,
+      <ExamPlanner
+        services={services}
+        start={start}
+        practise={practise}
+        resume={resume}
+        test={test}
+        back={vi.fn()}
+      />,
     ),
   );
   await click('Calendar');
@@ -191,7 +213,14 @@ it('opens the upcoming exam month, shows multiple exams and revision, and naviga
 it('updates exam material badges from current deck appearance settings', async () => {
   await act(async () =>
     root.render(
-      <ExamPlanner services={services} start={start} resume={resume} test={test} back={vi.fn()} />,
+      <ExamPlanner
+        services={services}
+        start={start}
+        practise={practise}
+        resume={resume}
+        test={test}
+        back={vi.fn()}
+      />,
     ),
   );
   await click('New exam');
