@@ -106,6 +106,14 @@ export function PreparationView({
           const progress = preparationProgress(preparation, index.cards, saved.states, now);
           const open = expanded.includes(preparation.id) || preparation.groups.length === 1;
           const shown = progress.groups.filter((item) => open || item === progress.current);
+          const title = (
+            <div>
+              <h2>{preparation.name}</h2>
+              <p className="qard-muted">
+                {progress.reached} of {preparation.groups.length} groups at {preparation.target}%
+              </p>
+            </div>
+          );
           const active = (groupId: string) =>
             saved.sessions.find(
               (item) =>
@@ -117,19 +125,17 @@ export function PreparationView({
               key={preparation.id}
               aria-label={preparation.name}
             >
-              <header>
-                <h2>{preparation.name}</h2>
-                <p className="qard-muted">
-                  {progress.reached} of {preparation.groups.length} groups at {preparation.target}%
-                </p>
-              </header>
-              {!index.loading && progress.groups.some((item) => item.total) && (
+              {!index.loading && progress.groups.some((item) => item.total) ? (
                 <PreparationProjection
                   preparation={preparation}
                   cards={index.cards}
                   data={saved}
                   now={now}
-                />
+                >
+                  {title}
+                </PreparationProjection>
+              ) : (
+                <header>{title}</header>
               )}
               {shown.length > 0 && (
                 <ol>
