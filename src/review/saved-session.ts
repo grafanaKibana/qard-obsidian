@@ -3,6 +3,11 @@ import type { SessionResult, SessionStyle } from './session';
 import { isBuried, type ReviewState } from './scheduler';
 import { pendingLearning, type LearningReview } from './learning-queue';
 
+/** The preparation group a session practises, so its completion can offer the next round. */
+export interface PreparationRef {
+  id: string;
+  group: string;
+}
 export interface SavedSession {
   remainingIds?: string[];
   extraNew?: true;
@@ -16,6 +21,7 @@ export interface SavedSession {
   createdAt: number;
   updatedAt: number;
   examId?: string;
+  preparation?: PreparationRef;
   skippedIds?: string[];
   deferredIds?: string[];
   /** Enabled for normal FSRS study; older sessions gain repeats when resumed. */
@@ -149,6 +155,9 @@ export function readSessions(raw: unknown): SavedSession[] {
       ...(s.extraNew === true ? { extraNew: true as const } : {}),
       ...(['all', 'due', 'new', 'difficult'].includes(s.mode ?? '') ? { mode: s.mode } : {}),
       ...(stableId(s.examId) ? { examId: s.examId } : {}),
+      ...(stableId(s.preparation?.id) && stableId(s.preparation?.group)
+        ? { preparation: { id: s.preparation.id, group: s.preparation.group } }
+        : {}),
       ...(Array.isArray(s.deferredIds)
         ? {
             deferredIds: [

@@ -49,7 +49,8 @@ import { CheckView } from '../components/learn/CheckView';
 import { LessonView } from '../components/learn/LessonView';
 import type { LearnNav } from './navigation';
 import { todayDueCards } from '../review/today-cards';
-import type { PacingOptions } from '../review/pacing';
+import type { SessionStart } from '../review/review-store';
+import { groupProgress, type Preparation } from '../preparation/preparation';
 import { scheduler, isBuried } from '../review/scheduler';
 import { ignoresStudyKey, studyActionFor } from '../review/keyboard';
 import { aiOn } from '../settings/settings';
@@ -189,7 +190,7 @@ export function QardApp({ services, request }: { services: QardServices; request
       style: SessionStyle = 'normal',
       examId?: string,
       mode?: StudyMode,
-      options?: PacingOptions,
+      options?: SessionStart,
     ) => {
       if (!cards.length) {
         throw new Error('No cards are available for this session.');
@@ -232,6 +233,22 @@ export function QardApp({ services, request }: { services: QardServices; request
       style: result.session.style,
       session: result.session,
       notice,
+    });
+  };
+  /** One round of a preparation group. Learning cards repeat within it, as in any normal session. */
+  const practise = (preparation: Preparation, groupId: string) => {
+    const group = preparation.groups.find((item) => item.id === groupId);
+    const queue = group
+      ? groupProgress(
+          preparation,
+          group,
+          services.index.getSnapshot().cards,
+          services.reviews.getSnapshot().states,
+        ).queue
+      : [];
+    return start(queue, 'normal', undefined, 'all', {
+      extraNew: true,
+      preparation: { id: preparation.id, group: groupId },
     });
   };
   const study = screen.kind === 'study';
@@ -833,6 +850,7 @@ export function QardApp({ services, request }: { services: QardServices; request
               tests={ai ? nav.tests : undefined}
               learn={ai ? learnNav.learn : undefined}
               start={(cards, examId) => start(cards, 'normal', examId)}
+              practise={practise}
               resume={resume}
               test={ai ? nav.newTest : undefined}
             />
@@ -925,6 +943,7 @@ export function QardApp({ services, request }: { services: QardServices; request
               notice={screen.notice}
               exit={library}
               repeat={(cards) => start(cards, screen.style)}
+              practise={practise}
               continueBatch={
                 screen.session?.remainingIds?.length
                   ? async () => {

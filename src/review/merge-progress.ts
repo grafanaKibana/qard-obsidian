@@ -31,7 +31,7 @@ const MEMORY_KEYS = [
   'lastRating',
   'fsrs',
 ] as const;
-/** Undo, finished sessions and deleted exams leave tombstones; the newest ones are kept. */
+/** Undo, finished sessions and deleted plans leave tombstones; the newest ones are kept. */
 export const MAX_TOMBSTONES = 2000;
 
 const TOTAL_FIELDS = ['study', 'usage'] as const;
@@ -58,6 +58,7 @@ export const eventKey = (e: ReviewEvent) => `${e.cardId}|${e.at}|${e.rating}`;
 export const eventTombstone = (e: ReviewEvent) => `event:${eventKey(e)}`;
 export const sessionTombstone = (id: string) => `session:${id}`;
 export const examTombstone = (id: string) => `exam:${id}`;
+export const preparationTombstone = (id: string) => `preparation:${id}`;
 
 /** A readable copy of plugin data that contains review progress worth merging. */
 export function savedProgress(raw: unknown): raw is Partial<PluginData> {
@@ -115,6 +116,7 @@ export function recordChanges(
   };
   removedIds(before.sessions, next.sessions, sessionTombstone);
   removedIds(before.exams, next.exams, examTombstone);
+  removedIds(before.preparations, next.preparations, preparationTombstone);
   const settingsChanged =
     next.settings !== before.settings && !sameValue(next.settings, before.settings);
   if (states === next.states && !removed.length && !settingsChanged && totals === next.totals) {
@@ -489,6 +491,7 @@ export function mergeProgress(base: PluginData, local: PluginData, remote: Plugi
   const settings = remoteSettings ? remote.settings : local.settings;
   const settingsAt = remoteSettings ? remote.settingsAt : local.settingsAt;
   const exams = new Map(base.exams.map((e) => [e.id, e]));
+  const preparations = new Map(base.preparations.map((p) => [p.id, p]));
   return {
     ...local,
     settings,
@@ -513,6 +516,13 @@ export function mergeProgress(base: PluginData, local: PluginData, remote: Plugi
       gone,
       examTombstone,
       (l, r) => changedValue(exams.get(l.id), l, r)!,
+    ),
+    preparations: mergeItems(
+      local.preparations,
+      remote.preparations,
+      gone,
+      preparationTombstone,
+      (l, r) => changedValue(preparations.get(l.id), l, r)!,
     ),
   };
 }

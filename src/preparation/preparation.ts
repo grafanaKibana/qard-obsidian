@@ -1,0 +1,162 @@
+import type { QardCard } from '../cards/card-types';
+import { selectCards, type Selection } from '../review/session';
+import { stableId } from '../review/saved-session';
+import { isBuried, type Rating, type ReviewState } from '../review/scheduler';
+
+export interface PreparationGroup {
+  id: string;
+  name: string;
+  selection: Selection;
+}
+/** Groups of cards practised in order, each until its level reaches the target. */
+export interface Preparation {
+  id: string;
+  name: string;
+  /** Level from 1 to 100 that finishes a group. */
+  target: number;
+  groups: PreparationGroup[];
+  createdAt: number;
+}
+/** What a card's latest rating adds to its group's level; an unrated card adds nothing. */
+export const RATING_POINTS: Record<Rating, number> = { 1: 0, 2: 50, 3: 80, 4: 100 };
+export const DEFAULT_TARGET = RATING_POINTS[3];
+
+const hasMaterial = (selection: Selection) =>
+  !!selection &&
+  [selection.decks, selection.topics, selection.cards].every(
+    (items) => Array.isArray(items) && items.every((item) => typeof item === 'string'),
+  ) &&
+  [selection.decks, selection.topics, selection.cards].some((items) => items.length > 0);
+
+export function validPreparation(p: Preparation): boolean {
+  return (
+    !!p &&
+    stableId(p.id) &&
+    typeof p.name === 'string' &&
+    !!p.name.trim() &&
+    Number.isInteger(p.target) &&
+    p.target >= 1 &&
+    p.target <= 100 &&
+    Number.isFinite(p.createdAt) &&
+    Array.isArray(p.groups) &&
+    p.groups.length > 0 &&
+    new Set(p.groups.map((group) => group?.id)).size === p.groups.length &&
+    p.groups.every(
+      (group) =>
+        !!group &&
+        stableId(group.id) &&
+        typeof group.name === 'string' &&
+        !!group.name.trim() &&
+        hasMaterial(group.selection),
+    )
+  );
+}
+export function readPreparations(raw: unknown): Preparation[] {
+  const seen = new Set<string>();
+  return (Array.isArray(raw) ? (raw as Preparation[]) : [])
+    .filter((p) => {
+      if (!validPreparation(p) || seen.has(p.id)) {
+        return false;
+      }
+      seen.add(p.id);
+      return true;
+    })
+    .map((p) => ({
+      id: p.id,
+      name: p.name.trim(),
+      target: p.target,
+      groups: p.groups.map((group) => ({
+        id: group.id,
+        name: group.name.trim(),
+        selection: {
+          decks: [...group.selection.decks],
+          topics: [...group.selection.topics],
+          cards: [...group.selection.cards],
+        },
+      })),
+      createdAt: p.createdAt,
+    }));
+}
+
+export function groupProgress(
+  preparation: Pick<Preparation, 'target' | 'createdAt'>,
+  group: PreparationGroup,
+  cards: QardCard[],
+  states: Record<string, ReviewState>,
+  now = Date.now(),
+) {
+  const selected = selectCards(cards, states, {
+    selection: group.selection,
+    mode: 'all',
+    order: 'note',
+    now,
+    includePaused: true,
+  }).filter((card) => !states[card.id]?.paused);
+  /** Ratings from before the preparation, or from before the answer changed, do not count. */
+  const rating = (card: QardCard): Rating | undefined => {
+    const state = states[card.id];
+    return state?.reviewCount &&
+      !state.needsContentCheck &&
+      (state.lastReviewed ?? 0) >= preparation.createdAt
+      ? state.lastRating
+      : undefined;
+  };
+  const points = (card: QardCard) => {
+    const last = rating(card);
+    return last ? RATING_POINTS[last] : 0;
+  };
+  const total = selected.reduce((sum, card) => sum + points(card), 0);
+  const weak = selected.filter((card) => points(card) < preparation.target);
+  const available = selected.filter((card) => !isBuried(states[card.id], now));
+  const reviewedAt = (card: QardCard) => states[card.id]?.lastReviewed ?? 0;
+  const open = weak.filter((card) => !isBuried(states[card.id], now));
+  const queue = [
+    // Finish the cards already started, least recently seen first, before adding new ones.
+    ...open.filter(rating).sort((a, b) => reviewedAt(a) - reviewedAt(b)),
+    ...open.filter((card) => !rating(card)),
+  ];
+  return {
+    group,
+    total: selected.length,
+    /** Rounded down, so a group never shows its target before reaching it. */
+    level: selected.length ? Math.floor(total / selected.length) : 0,
+    reached: selected.length > 0 && total >= preparation.target * selected.length,
+    unrated: selected.filter((card) => !rating(card)).length,
+    repeat: weak.filter(rating).length,
+    /** Cards for the next round; a group with nothing left to repeat offers all its cards again. */
+    queue: queue.length || weak.length ? queue : available,
+    /** Related cards that cannot return before tomorrow. */
+    waiting: weak.length - open.length,
+  };
+}
+export type GroupProgress = ReturnType<typeof groupProgress>;
+
+export function preparationProgress(
+  preparation: Preparation,
+  cards: QardCard[],
+  states: Record<string, ReviewState>,
+  now = Date.now(),
+) {
+  const groups = preparation.groups.map((group) =>
+    groupProgress(preparation, group, cards, states, now),
+  );
+  return {
+    groups,
+    reached: groups.filter((group) => group.reached).length,
+    /** The first group still below its target. Groups without cards never hold the others back. */
+    current: groups.find((group) => group.total > 0 && !group.reached),
+  };
+}
+/** What to study after a round: the same group until it reaches the target, then the next one. */
+export function nextRound(
+  preparation: Preparation,
+  groupId: string,
+  cards: QardCard[],
+  states: Record<string, ReviewState>,
+  now = Date.now(),
+) {
+  const progress = preparationProgress(preparation, cards, states, now);
+  const finished = progress.groups.find((item) => item.group.id === groupId);
+  const next = finished && !finished.reached && finished.total ? finished : progress.current;
+  return { finished, next: next?.queue.length ? next : undefined };
+}

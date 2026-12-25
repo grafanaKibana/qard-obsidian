@@ -33,6 +33,8 @@ import { CardRepairActions } from '../components/CardRepairActions';
 import { siblingIds } from '../cards/siblings';
 import { isBuried } from '../review/scheduler';
 import { StudyCard } from '../components/StudyCard';
+import { PreparationRound } from '../components/preparation/PreparationRound';
+import type { Preparation } from '../preparation/preparation';
 import { SessionDifficultyChart } from '../components/SessionDifficultyChart';
 import { VoiceAnswer } from '../audio/VoiceAnswer';
 import type { QardCard } from '../cards/card-types';
@@ -61,6 +63,7 @@ export function StudyView({
   session,
   notice,
   continueBatch,
+  practise,
 }: {
   cards: QardCard[];
   services: QardServices;
@@ -70,6 +73,7 @@ export function StudyView({
   session?: SavedSession;
   notice?: string;
   continueBatch?: () => void | Promise<void>;
+  practise?: (preparation: Preparation, groupId: string) => Promise<void>;
 }) {
   const intervalId = useId();
   const [editing, setEditing] = useState(false);
@@ -673,6 +677,14 @@ export function StudyView({
             <span>this visit</span>
           </div>
         </div>
+        {session?.preparation && practise && (
+          <PreparationRound
+            services={services}
+            session={session.preparation}
+            busy={busy}
+            practise={practise}
+          />
+        )}
         {!cram && <SessionDifficultyChart results={results} />}
         {!!repairCount && (
           <p className="qard-muted">
@@ -696,7 +708,7 @@ export function StudyView({
           </p>
         )}
         <div className="qard-actions">
-          {!!session?.remainingIds?.length && continueBatch && (
+          {!!session?.remainingIds?.length && !session.preparation && continueBatch && (
             <button
               className="qard-primary"
               disabled={busy}
@@ -743,19 +755,22 @@ export function StudyView({
               Cram again
             </button>
           )}
-          {activeCards.some((c) => results.some((r) => r.cardId === c.id && r.rating < 3)) && (
-            <button
-              disabled={busy}
-              onClick={() =>
-                void repeatSaved(
-                  activeCards.filter((c) => results.some((r) => r.cardId === c.id && r.rating < 3)),
-                )
-              }
-            >
-              <RotateCcw size={16} />
-              Review difficult cards
-            </button>
-          )}
+          {!session?.preparation &&
+            activeCards.some((c) => results.some((r) => r.cardId === c.id && r.rating < 3)) && (
+              <button
+                disabled={busy}
+                onClick={() =>
+                  void repeatSaved(
+                    activeCards.filter((c) =>
+                      results.some((r) => r.cardId === c.id && r.rating < 3),
+                    ),
+                  )
+                }
+              >
+                <RotateCcw size={16} />
+                Review difficult cards
+              </button>
+            )}
           <button className="qard-primary" disabled={busy} onClick={exit}>
             Done
           </button>
