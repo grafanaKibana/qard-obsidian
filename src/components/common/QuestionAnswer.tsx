@@ -22,6 +22,7 @@ export function AnswerInput({
   locked,
   path,
   label,
+  showMarks = true,
 }: {
   services: QardServices;
   question: Question;
@@ -30,17 +31,26 @@ export function AnswerInput({
   locked: boolean;
   path: string;
   label: string;
+  showMarks?: boolean;
 }) {
   const unknown = !!answer?.unknown;
   return (
     <article className="qard-q">
       <div className="qard-q-meta">
         <span>{label}</span>
-        <span>
-          {q.marks} {q.marks === 1 ? 'mark' : 'marks'}
-        </span>
+        {showMarks && (
+          <span>
+            {q.marks} {q.marks === 1 ? 'mark' : 'marks'}
+          </span>
+        )}
       </div>
-      {q.type === 'cloze' && <p className="qard-label">Fill in the blanks</p>}
+      <p className="qard-label">
+        {q.type === 'cloze'
+          ? 'Fill in the blanks'
+          : q.type === 'mcq'
+            ? 'Choose an answer'
+            : 'Write an answer'}
+      </p>
       {q.type === 'cloze' ? (
         <ClozePrompt
           services={services}
