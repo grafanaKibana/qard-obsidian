@@ -2691,11 +2691,11 @@ body.qard-focus-active .status-bar {
 
 @container qard-workspace (max-width: 500px) {
   .qard-tabs {
-    gap: 20px;
+    gap: 14px;
   }
 
   .qard-app .qard-tabs button {
-    font-size: 18px;
+    font-size: 16px;
   }
 
   .qard-page-review {
@@ -6317,6 +6317,100 @@ div.qard-ask-q {
   margin-inline-start: -2px;
   background: var(--qard-text);
   border-radius: 1px;
+}
+
+.qard-projection {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.qard-projection > p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.qard-projection-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+}
+
+.qard-projection-stats > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.qard-projection-stats strong {
+  font-size: 20px;
+  font-weight: 550;
+}
+
+.qard-projection-stats span,
+.qard-projection-top,
+.qard-projection-dates {
+  font-size: 11px;
+  color: var(--qard-muted);
+}
+
+.qard-projection-chart {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.qard-projection-plot {
+  position: relative;
+  height: 96px;
+}
+
+.qard-projection-plot svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.qard-projection-axis {
+  fill: none;
+  stroke: var(--qard-border);
+  stroke-width: 1px;
+  vector-effect: non-scaling-stroke;
+}
+
+.qard-projection-line {
+  fill: none;
+  stroke: var(--qard-blue);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.qard-projection-line.is-projected {
+  stroke-dasharray: 4 4;
+}
+
+.qard-projection-day {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.qard-projection-point {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--qard-blue);
+  box-shadow: 0 0 0 2px var(--qard-bg);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.qard-projection-dates {
+  display: flex;
+  justify-content: space-between;
 }
 
 .qard-preparation-round {

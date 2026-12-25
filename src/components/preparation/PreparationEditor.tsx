@@ -8,6 +8,7 @@ import {
 } from '../../preparation/preparation';
 import { selectCards, toggleSelection } from '../../review/session';
 import type { QardServices } from '../../views/services';
+import { localDay, validDay } from '../../exams/exam-plan';
 import { MaterialPicker } from '../exams/MaterialPicker';
 
 const newGroup = (): PreparationGroup => ({
@@ -28,6 +29,7 @@ export function PreparationEditor({
   const saved = useSyncExternalStore(services.reviews.subscribe, services.reviews.getSnapshot);
   const [name, setName] = useState(preparation?.name ?? ''),
     [target, setTarget] = useState(String(preparation?.target ?? DEFAULT_TARGET)),
+    [date, setDate] = useState(preparation?.date ?? ''),
     [groups, setGroups] = useState(() => preparation?.groups ?? [newGroup()]),
     [open, setOpen] = useState(() => (preparation ? '' : groups[0]!.id));
   const [busy, setBusy] = useState(false),
@@ -61,6 +63,9 @@ export function PreparationEditor({
     if (!Number.isInteger(Number(target)) || Number(target) < 1 || Number(target) > 100) {
       return 'Enter a target from 1 to 100.';
     }
+    if (date !== (preparation?.date ?? '') && date && (!validDay(date) || date < localDay())) {
+      return 'Choose a target date today or later, or leave it empty.';
+    }
     for (const [i, group] of groups.entries()) {
       const label = group.name.trim() || `group ${i + 1}`;
       if (!group.name.trim()) {
@@ -88,6 +93,7 @@ export function PreparationEditor({
         name,
         target: Number(target),
         groups,
+        ...(date ? { date } : {}),
         createdAt: preparation?.createdAt ?? Date.now(),
       });
       done();
@@ -136,6 +142,18 @@ export function PreparationEditor({
                 value={target}
                 onChange={(event) => {
                   setTarget(event.target.value);
+                  setError('');
+                }}
+              />
+            </label>
+            <label className="qard-exam-name">
+              Target date (optional)
+              <input
+                type="date"
+                min={localDay()}
+                value={date}
+                onChange={(event) => {
+                  setDate(event.target.value);
                   setError('');
                 }}
               />

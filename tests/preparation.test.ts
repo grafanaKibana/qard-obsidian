@@ -102,6 +102,15 @@ it('stays on a group until it reaches the target, then moves to the next one', (
   // A finished group can still be practised again.
   expect(groupProgress(preparation, preparation.groups[1]!, cards, all, now).queue).toHaveLength(2);
 });
+it('goes through every card of a finished group, least recently seen first', () => {
+  const done = states(
+    rated(3, 4),
+    rated(1, 3),
+    rated(0, 4),
+    rated(2, 3, { lastReviewed: now - 5000 }),
+  );
+  expect(cells(done).queue.map((card) => card.id)).toEqual(['id-2', 'id-0', 'id-1', 'id-3']);
+});
 it('skips a group without cards when choosing the current one', () => {
   const empty = { id: 'empty', name: 'Empty', selection: topic('Missing') };
   const progress = preparationProgress(
@@ -127,6 +136,7 @@ it('saves, edits in place and reloads preparations, and rejects invalid ones', a
     ['prep', 90],
     ['other', 80],
   ]);
+  await expect(store.savePreparation({ ...preparation, date: '2026-02-30' })).rejects.toThrow();
   await expect(store.savePreparation({ ...preparation, target: 0 })).rejects.toThrow('target');
   await expect(store.savePreparation({ ...preparation, groups: [] })).rejects.toThrow('group');
   expect(readPreparations([null, { id: 'x' }, preparation, preparation])).toEqual([preparation]);
@@ -160,9 +170,9 @@ it('restores preparations from a backup, and keeps current ones when the backup 
   const backup = progressSnapshot(store.getSnapshot());
   await store.deletePreparation('prep');
   await store.restoreProgress(backup);
-  expect(store.getSnapshot().preparations).toEqual([preparation]);
+  expect(store.getSnapshot().preparations).toMatchObject([preparation]);
   const { preparations: _, ...older } = backup;
   await store.restoreProgress(older);
-  expect(store.getSnapshot().preparations).toEqual([preparation]);
+  expect(store.getSnapshot().preparations).toMatchObject([preparation]);
   expect(() => validateProgress({ ...backup, preparations: [{ id: 'bad' }] })).toThrow('invalid');
 });

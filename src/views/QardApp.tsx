@@ -2,6 +2,7 @@ import { failureDays, needsRepair } from '../review/card-repair';
 import { AI_SCREENS, type Screen } from './navigation';
 import { SavedSessions } from '../components/SavedSessions';
 import { ExamPlanner } from '../components/ExamPlanner';
+import { PreparationView } from '../components/preparation/PreparationView';
 import { SourceUpdates, SourceUpdatesRow } from '../components/SourceUpdates';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { ChevronRight, AlertCircle, BarChart3 } from 'lucide-react';
@@ -104,6 +105,8 @@ export function QardApp({ services, request }: { services: QardServices; request
       setScreen({ kind: 'tests' });
     } else if (request.kind === 'exams') {
       setScreen({ kind: 'exams' });
+    } else if (request.kind === 'preparation') {
+      setScreen({ kind: 'preparation' });
     } else if (request.kind === 'generate-cards') {
       setScreen({ kind: 'generate-cards', draft: request.draft });
     } else if (
@@ -160,6 +163,7 @@ export function QardApp({ services, request }: { services: QardServices; request
     setScreen({ kind: 'library' });
   };
   const plans = () => setScreen({ kind: 'exams' });
+  const preparation = () => setScreen({ kind: 'preparation' });
   /** Notes first, then the deck options and exam plans that refer to the old name. */
   const renameGroup = async (deck: string, topic: string | undefined, to: string) => {
     const done = await services.writer.renameGroup(deck, topic, to);
@@ -253,7 +257,8 @@ export function QardApp({ services, request }: { services: QardServices; request
   };
   const study = screen.kind === 'study';
   const deskShell = screen.kind === 'library' || screen.kind === 'deck';
-  const libraryShell = deskShell || ['tests', 'learn', 'exams', 'builder'].includes(screen.kind);
+  const libraryShell =
+    deskShell || ['tests', 'learn', 'exams', 'preparation', 'builder'].includes(screen.kind);
   const dueCount = todayDueCards(index.cards, reviews.states).length;
   useEffect(() => {
     // StudyView owns focus and its shortcuts during a card session.
@@ -497,19 +502,21 @@ export function QardApp({ services, request }: { services: QardServices; request
                     <span>
                       {screen.kind === 'exams'
                         ? 'Exam plans'
-                        : screen.kind === 'source-updates'
-                          ? 'Source updates'
-                          : screen.kind === 'builder'
-                            ? 'Study'
-                            : screen.kind === 'statistics'
-                              ? 'Statistics'
-                              : screen.kind === 'usage'
-                                ? 'Token usage'
-                                : screen.kind === 'generate-cards'
-                                  ? 'Generate flashcards'
-                                  : screen.kind === 'time'
-                                    ? 'Study time'
-                                    : 'New card'}
+                        : screen.kind === 'preparation'
+                          ? 'Preparation'
+                          : screen.kind === 'source-updates'
+                            ? 'Source updates'
+                            : screen.kind === 'builder'
+                              ? 'Study'
+                              : screen.kind === 'statistics'
+                                ? 'Statistics'
+                                : screen.kind === 'usage'
+                                  ? 'Token usage'
+                                  : screen.kind === 'generate-cards'
+                                    ? 'Generate flashcards'
+                                    : screen.kind === 'time'
+                                      ? 'Study time'
+                                      : 'New card'}
                     </span>
                   </>
                 ))}
@@ -564,7 +571,7 @@ export function QardApp({ services, request }: { services: QardServices; request
                     ? 'qard-page qard-page-review'
                     : screen.kind === 'source-updates'
                       ? 'qard-page qard-page-wide'
-                      : ['library', 'tests', 'learn', 'exams'].includes(screen.kind)
+                      : ['library', 'tests', 'learn', 'exams', 'preparation'].includes(screen.kind)
                         ? 'qard-page qard-page-library'
                         : 'qard-page'
           }
@@ -576,6 +583,7 @@ export function QardApp({ services, request }: { services: QardServices; request
               tests={ai ? nav.tests : undefined}
               learn={ai ? learnNav.learn : undefined}
               plans={plans}
+              preparation={preparation}
             />
           )}
           {!study && sessionMessage && <p role="status">{sessionMessage}</p>}
@@ -634,6 +642,7 @@ export function QardApp({ services, request }: { services: QardServices; request
               newTest={ai ? () => nav.newTest() : undefined}
               learn={ai ? learnNav.learn : undefined}
               plans={plans}
+              preparation={preparation}
               resume={
                 !search.trim() && (
                   <>
@@ -850,13 +859,30 @@ export function QardApp({ services, request }: { services: QardServices; request
               tests={ai ? nav.tests : undefined}
               learn={ai ? learnNav.learn : undefined}
               start={(cards, examId) => start(cards, 'normal', examId)}
-              practise={practise}
+              preparation={preparation}
               resume={resume}
               test={ai ? nav.newTest : undefined}
             />
           )}
+          {screen.kind === 'preparation' && (
+            <PreparationView
+              services={services}
+              decks={library}
+              tests={ai ? nav.tests : undefined}
+              learn={ai ? learnNav.learn : undefined}
+              plans={plans}
+              practise={practise}
+              resume={resume}
+            />
+          )}
           {screen.kind === 'tests' && (
-            <TestsBrowser services={services} nav={nav} learn={learnNav.learn} plans={plans} />
+            <TestsBrowser
+              services={services}
+              nav={nav}
+              learn={learnNav.learn}
+              plans={plans}
+              preparation={preparation}
+            />
           )}
           {screen.kind === 'today' && <TodayView services={services} nav={learnNav} />}
           {screen.kind === 'statistics' && (
@@ -874,7 +900,13 @@ export function QardApp({ services, request }: { services: QardServices; request
           {screen.kind === 'usage' && <UsageView services={services} />}
           {screen.kind === 'time' && <StudyTimeView services={services} />}
           {screen.kind === 'learn' && (
-            <LearnBrowser services={services} nav={learnNav} testNav={nav} plans={plans} />
+            <LearnBrowser
+              services={services}
+              nav={learnNav}
+              testNav={nav}
+              plans={plans}
+              preparation={preparation}
+            />
           )}
           {screen.kind === 'map-course' && (
             <MapCourse
@@ -941,7 +973,7 @@ export function QardApp({ services, request }: { services: QardServices; request
               style={screen.style}
               session={screen.session}
               notice={screen.notice}
-              exit={library}
+              exit={screen.session?.preparation ? preparation : library}
               repeat={(cards) => start(cards, screen.style)}
               practise={practise}
               continueBatch={
