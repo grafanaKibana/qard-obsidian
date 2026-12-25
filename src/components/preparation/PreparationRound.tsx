@@ -1,6 +1,6 @@
 import { useState, useSyncExternalStore } from 'react';
 import { nextRound, type Preparation } from '../../preparation/preparation';
-import type { PreparationRef } from '../../review/saved-session';
+import { savedRound, type PreparationRef } from '../../review/saved-session';
 import type { QardServices } from '../../views/services';
 import { GroupLevel } from './GroupLevel';
 
@@ -24,11 +24,18 @@ export function PreparationRound({
   if (!preparation) {
     return null;
   }
-  const { finished, next } = nextRound(preparation, session.group, index.cards, saved.states);
+  const { finished, next } = nextRound(
+    preparation,
+    session.group,
+    index.cards,
+    saved.states,
+    saved.history,
+  );
   if (!finished) {
     return null;
   }
   const same = next?.group.id === finished.group.id;
+  const unfinished = !!next && !!savedRound(saved.sessions, preparation.id, next.group.id);
   async function go() {
     setStarting(true);
     setError('');
@@ -58,7 +65,13 @@ export function PreparationRound({
           disabled={busy || starting || index.loading}
           onClick={() => void go()}
         >
-          {starting ? 'Preparing…' : same ? 'Practise again' : `Start ${next.group.name}`}
+          {starting
+            ? 'Preparing…'
+            : unfinished
+              ? `Resume ${next.group.name}`
+              : same
+                ? 'Practise again'
+                : `Start ${next.group.name}`}
         </button>
       )}
       {error && (

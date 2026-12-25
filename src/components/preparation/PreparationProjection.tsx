@@ -78,22 +78,23 @@ export function PreparationProjection({
     last = p.days[p.days.length - 1]!.day;
   // Each day ends one step after it starts, so the first day already has a line.
   const goal = date && date > last ? date : !date && p.pace > 0 ? p.finish : undefined;
-  const span = dayDistance(first, goal ?? last) + 1;
+  const span = dayDistance(first, goal ?? last) + 1,
+    toGoal = span - p.days.length;
   const x = (day: string) => ((dayDistance(first, day) + 1) / span) * 100,
     y = (value: number) => 100 - value * 100;
-  const expected = goal ? (date ? p.projected! : 1) : undefined;
   const text = outlook(p, today, date);
   const [hovered, setHovered] = useState<number>();
   // The chart may have changed since the pointer last moved.
-  const index = hovered === undefined ? undefined : Math.min(hovered, span - 1);
+  // Without a projection there is nothing to read after the last studied day.
+  const lastIndex = (p.pace > 0 ? span : p.days.length) - 1;
+  const index = hovered === undefined ? undefined : Math.min(hovered, lastIndex);
   const point =
     index === undefined
       ? undefined
       : {
           day: addDays(first, index),
           projected: index >= p.days.length,
-          value:
-            p.days[index]?.value ?? Math.min(1, p.value + p.pace * (index - p.days.length + 1)),
+          value: p.days[index]?.value ?? p.expected(index - p.days.length + 1),
         };
   const label = (day: string) =>
     new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
@@ -138,13 +139,13 @@ export function PreparationProjection({
                 className="qard-projection-line"
                 d={`M 0 100 ${p.days.map((d) => `L ${x(d.day)} ${y(d.value)}`).join(' ')}`}
               />
-              {goal && expected !== undefined && p.pace > 0 && (
+              {goal && p.pace > 0 && (
                 <path
                   className="qard-projection-line is-projected"
                   d={
-                    p.finish && p.finish < goal
-                      ? `M ${x(last)} ${y(p.value)} L ${x(p.finish)} 0 H ${x(goal)}`
-                      : `M ${x(last)} ${y(p.value)} L ${x(goal)} ${y(expected)}`
+                    p.left < toGoal
+                      ? `M ${x(last)} ${y(p.value)} L ${x(last) + (p.left / span) * 100} 0 H ${x(goal)}`
+                      : `M ${x(last)} ${y(p.value)} L ${x(goal)} ${y(p.expected(toGoal))}`
                   }
                 />
               )}

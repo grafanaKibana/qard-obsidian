@@ -11,7 +11,7 @@ import { LibraryTabs } from '../components/library/LibraryHeader';
 import type { Deck, QardCard } from '../cards/card-types';
 import type { CardDraft } from '../cards/card-writer';
 import type { Selection, SessionStyle, StudyMode } from '../review/session';
-import { hasRemainingSession } from '../review/saved-session';
+import { hasRemainingSession, savedRound } from '../review/saved-session';
 import {
   buildDeckTree,
   buildDecks,
@@ -51,7 +51,7 @@ import { LessonView } from '../components/learn/LessonView';
 import type { LearnNav } from './navigation';
 import { todayDueCards } from '../review/today-cards';
 import type { SessionStart } from '../review/review-store';
-import { groupProgress, type Preparation } from '../preparation/preparation';
+import { preparationProgress, type Preparation } from '../preparation/preparation';
 import { scheduler, isBuried } from '../review/scheduler';
 import { ignoresStudyKey, studyActionFor } from '../review/keyboard';
 import { aiOn } from '../settings/settings';
@@ -244,17 +244,16 @@ export function QardApp({ services, request }: { services: QardServices; request
       notice,
     });
   };
-  /** One round of a preparation group. Learning cards repeat within it, as in any normal session. */
+  /** One round of a preparation group, or the rest of an unfinished one. Learning cards repeat within it. */
   const practise = (preparation: Preparation, groupId: string) => {
-    const group = preparation.groups.find((item) => item.id === groupId);
-    const queue = group
-      ? groupProgress(
-          preparation,
-          group,
-          services.index.getSnapshot().cards,
-          services.reviews.getSnapshot().states,
-        ).queue
-      : [];
+    const { states, history, sessions } = services.reviews.getSnapshot(),
+      { cards } = services.index.getSnapshot();
+    const unfinished = savedRound(sessions, preparation.id, groupId);
+    if (unfinished) {
+      return resume(unfinished.id);
+    }
+    const { groups } = preparationProgress(preparation, cards, states, history);
+    const queue = groups.find((item) => item.group.id === groupId)?.queue ?? [];
     return start(queue, 'normal', undefined, 'all', {
       extraNew: true,
       preparation: { id: preparation.id, group: groupId },
@@ -888,7 +887,6 @@ export function QardApp({ services, request }: { services: QardServices; request
               learn={ai ? learnNav.learn : undefined}
               plans={plans}
               practise={practise}
-              resume={resume}
             />
           )}
           {screen.kind === 'tests' && (
@@ -990,7 +988,19 @@ export function QardApp({ services, request }: { services: QardServices; request
               session={screen.session}
               notice={screen.notice}
               exit={screen.session?.preparation ? preparation : library}
-              repeat={(cards) => start(cards, screen.style)}
+              repeat={(cards) =>
+                start(
+                  cards,
+                  screen.style,
+                  undefined,
+                  undefined,
+                  // Skipped cards stay part of the round, outside the daily new-card limit.
+                  screen.session?.preparation && {
+                    extraNew: true,
+                    preparation: screen.session.preparation,
+                  },
+                )
+              }
               practise={practise}
               continueBatch={
                 screen.session?.remainingIds?.length

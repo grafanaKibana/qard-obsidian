@@ -2,7 +2,7 @@ import type { QardCard } from '../cards/card-types';
 import { validDay } from '../exams/exam-plan';
 import { selectCards, type Selection } from '../review/session';
 import { stableId } from '../review/saved-session';
-import { isBuried, type Rating, type ReviewState } from '../review/scheduler';
+import { isBuried, type Rating, type ReviewEvent, type ReviewState } from '../review/scheduler';
 
 export interface PreparationGroup {
   id: string;
@@ -102,23 +102,44 @@ export const groupCards = (
     includePaused: true,
   }).filter((card) => !states[card.id]?.paused);
 
-export function groupProgress(
-  preparation: Pick<Preparation, 'target' | 'createdAt'>,
+/**
+ * Every rating that counts for the preparation, oldest first. Levels and the projection both read
+ * it, so they always agree. Ratings from before the preparation, or of an answer that changed
+ * since, do not count.
+ */
+export function countedReviews(
+  { createdAt }: Pick<Preparation, 'createdAt'>,
+  states: Record<string, ReviewState>,
+  history: ReviewEvent[],
+): Pick<ReviewEvent, 'cardId' | 'at' | 'rating'>[] {
+  const counts = (state?: ReviewState) => !!state?.reviewCount && !state.needsContentCheck;
+  const reviews: Pick<ReviewEvent, 'cardId' | 'at' | 'rating'>[] = history.filter(
+    (event) => event.at >= createdAt && counts(states[event.cardId]),
+  );
+  // Imported cards may have only one of the two: a history without a last rating, or the reverse.
+  const latest = new Map<string, number>();
+  for (const { cardId, at } of reviews) {
+    latest.set(cardId, Math.max(at, latest.get(cardId) ?? 0));
+  }
+  for (const [cardId, state] of Object.entries(states)) {
+    const at = state.lastReviewed ?? 0;
+    if (state.lastRating && counts(state) && at >= createdAt && at > (latest.get(cardId) ?? 0)) {
+      reviews.push({ cardId, at, rating: state.lastRating });
+    }
+  }
+  return reviews.sort((a, b) => a.at - b.at);
+}
+
+function groupProgress(
+  preparation: Pick<Preparation, 'target'>,
   group: PreparationGroup,
   cards: QardCard[],
   states: Record<string, ReviewState>,
-  now = Date.now(),
+  ratings: Map<string, Rating>,
+  now: number,
 ) {
   const selected = groupCards(group, cards, states, now);
-  /** Ratings from before the preparation, or from before the answer changed, do not count. */
-  const rating = (card: QardCard): Rating | undefined => {
-    const state = states[card.id];
-    return state?.reviewCount &&
-      !state.needsContentCheck &&
-      (state.lastReviewed ?? 0) >= preparation.createdAt
-      ? state.lastRating
-      : undefined;
-  };
+  const rating = (card: QardCard) => ratings.get(card.id);
   const points = (card: QardCard) => {
     const last = rating(card);
     return last ? RATING_POINTS[last] : 0;
@@ -155,10 +176,14 @@ export function preparationProgress(
   preparation: Preparation,
   cards: QardCard[],
   states: Record<string, ReviewState>,
+  history: ReviewEvent[],
   now = Date.now(),
 ) {
+  const ratings = new Map(
+    countedReviews(preparation, states, history).map((review) => [review.cardId, review.rating]),
+  );
   const groups = preparation.groups.map((group) =>
-    groupProgress(preparation, group, cards, states, now),
+    groupProgress(preparation, group, cards, states, ratings, now),
   );
   return {
     groups,
@@ -173,9 +198,10 @@ export function nextRound(
   groupId: string,
   cards: QardCard[],
   states: Record<string, ReviewState>,
+  history: ReviewEvent[],
   now = Date.now(),
 ) {
-  const progress = preparationProgress(preparation, cards, states, now);
+  const progress = preparationProgress(preparation, cards, states, history, now);
   const finished = progress.groups.find((item) => item.group.id === groupId);
   const next = finished && !finished.reached && finished.total ? finished : progress.current;
   return { finished, next: next?.queue.length ? next : undefined };

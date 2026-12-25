@@ -201,3 +201,69 @@ it('updates configured appearance in the library and deck header from saved sett
       ?.style.getPropertyValue('--qard-course'),
   ).toBe('#654321');
 });
+
+const group = (deck: string) => ({
+  id: deck,
+  name: deck,
+  selection: { decks: [deck], topics: [], cards: [] },
+});
+async function prepare(decks: string[]) {
+  (services as { writer: unknown }).writer = { ensureStable: async (cards: unknown) => cards };
+  services.index.update(
+    'biology.md',
+    '---\nqard-deck: Biology\n---\n<!-- qard-id: b -->\n> [!qard]- Cell\n> Unit of life\n\n<!-- qard-id: c -->\n> [!qard]- Gene\n> Unit of heredity\n',
+  );
+  await services.reviews.savePreparation({
+    id: 'prep',
+    name: 'Interview',
+    target: 80,
+    createdAt: Date.now(),
+    groups: decks.map(group),
+  });
+}
+async function study(value: string) {
+  await act(async () => {
+    host.dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true }));
+    await services.reviews.flush().catch(() => {});
+  });
+}
+it('moves on to the unfinished round of the next preparation group instead of starting another', async () => {
+  await prepare(['Networks', 'Biology']);
+  const cards = services.index.getSnapshot().cards.filter((card) => card.deck === 'Biology');
+  const saved = await services.reviews.startSession(cards, 'normal', undefined, 'all', {
+    preparation: { id: 'prep', group: 'Biology' },
+  });
+  await services.reviews.review('b', 3, Date.now(), { id: saved.id, position: 0 });
+  await click('Preparation');
+  await click('Practise');
+  await services.reviews.saveSettings({
+    ...services.reviews.getSnapshot().settings,
+    scheduler: 'simple',
+  });
+  await study(' ');
+  await study('4');
+  expect(host.textContent).toContain('Networks reached its target. Biology is next.');
+  await click('Resume Biology');
+  expect(host.querySelector('.qard-study')!.textContent).toContain('Gene');
+  expect(services.reviews.getSnapshot().sessions.map((session) => session.id)).toEqual([saved.id]);
+});
+it('keeps skipped cards in their preparation round, past the daily new-card limit', async () => {
+  await prepare(['Biology']);
+  await services.reviews.saveSettings({
+    ...services.reviews.getSnapshot().settings,
+    scheduler: 'simple',
+    newCardsPerDay: 1,
+  });
+  await click('Preparation');
+  await click('Practise');
+  await study(' ');
+  await study('4');
+  await study('s');
+  await click('Review skipped');
+  expect(host.querySelector('.qard-study')!.textContent).toContain('Gene');
+  await study(' ');
+  await study('4');
+  expect(host.textContent).toContain('Biology reached its target.');
+  await click('Done');
+  expect(selected().textContent).toBe('Preparation');
+});
