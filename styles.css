@@ -8168,7 +8168,7 @@ div.qard-ask-q {
   flex-shrink: 0;
 }
 
-.qard-app .qard-repair-filter[aria-pressed='true'] {
+.qard-app .qard-library-filter[aria-pressed='true'] {
   color: var(--qard-action-text);
   background: var(--qard-action-bg);
   border-color: var(--qard-action-bg);
