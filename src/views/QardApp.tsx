@@ -972,7 +972,19 @@ export function QardApp({ services, request }: { services: QardServices; request
               session={screen.session}
               notice={screen.notice}
               exit={screen.session?.preparation ? preparation : library}
-              repeat={(cards) => start(cards, screen.style)}
+              repeat={(cards) =>
+                start(
+                  cards,
+                  screen.style,
+                  undefined,
+                  undefined,
+                  // Skipped cards stay part of the round, outside the daily new-card limit.
+                  screen.session?.preparation && {
+                    extraNew: true,
+                    preparation: screen.session.preparation,
+                  },
+                )
+              }
               practise={practise}
               continueBatch={
                 screen.session?.remainingIds?.length
